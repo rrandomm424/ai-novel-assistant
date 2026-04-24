@@ -217,20 +217,22 @@
                 </div>
                 <div class="form-group">
                     <label for="char-role">人物角色</label>
-                    <select id="char-role">
-                        <option value="主角">主角</option>
-                        <option value="配角">配角</option>
-                        <option value="反派">反派</option>
-                        <option value="路人">路人</option>
-                    </select>
+                    <input type="text" id="char-role" placeholder="例如：主角、配角、反派">
+                    <div class="quick-options" data-target="char-role">
+                        <span class="quick-option">主角</span>
+                        <span class="quick-option">配角</span>
+                        <span class="quick-option">反派</span>
+                        <span class="quick-option">路人</span>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="char-gender">性别</label>
-                    <select id="char-gender">
-                        <option value="男">男</option>
-                        <option value="女">女</option>
-                        <option value="不详">不详</option>
-                    </select>
+                    <input type="text" id="char-gender" placeholder="例如：男、女、不详">
+                    <div class="quick-options" data-target="char-gender">
+                        <span class="quick-option">男</span>
+                        <span class="quick-option">女</span>
+                        <span class="quick-option">不详</span>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="char-age">年龄</label>

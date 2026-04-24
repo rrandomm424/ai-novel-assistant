@@ -666,6 +666,20 @@ const UIController = {
         this.elements.addCustomFieldBtn.addEventListener('click', () => this.addCustomField());
         this.elements.saveCharacterBtn.addEventListener('click', () => this.saveCharacter());
         
+        // 快速选择选项事件委托
+        this.elements.characterEditorModal.addEventListener('click', (e) => {
+            if (e.target.classList.contains('quick-option')) {
+                const quickOptions = e.target.closest('.quick-options');
+                if (quickOptions) {
+                    const targetId = quickOptions.dataset.target;
+                    const input = document.getElementById(targetId);
+                    if (input) {
+                        input.value = e.target.textContent.trim();
+                    }
+                }
+            }
+        });
+        
         // 选段修改表单
         this.elements.confirmModifyBtn.addEventListener('click', () => this.modifySegment());
         
@@ -1034,7 +1048,36 @@ const UIController = {
             return;
         }
         
-        this.elements.outlineContent.innerHTML = this.formatMessage(novel.outline);
+        this.elements.outlineContent.innerHTML = '';
+        const textarea = document.createElement('textarea');
+        textarea.value = novel.outline;
+        textarea.style.width = '100%';
+        textarea.style.height = '100%';
+        textarea.style.minHeight = '300px';
+        textarea.style.padding = '16px';
+        textarea.style.border = 'none';
+        textarea.style.borderRadius = 'var(--radius-md)';
+        textarea.style.backgroundColor = 'var(--input-bg)';
+        textarea.style.color = 'var(--text-color)';
+        textarea.style.fontSize = '14px';
+        textarea.style.lineHeight = '1.8';
+        textarea.style.resize = 'vertical';
+        textarea.style.outline = 'none';
+        textarea.style.fontFamily = 'inherit';
+        textarea.placeholder = '在此编辑大纲内容...';
+        
+        const saveTimeout = { timer: null };
+        textarea.addEventListener('input', () => {
+            if (saveTimeout.timer) {
+                clearTimeout(saveTimeout.timer);
+            }
+            saveTimeout.timer = setTimeout(() => {
+                novel.outline = textarea.value;
+                NovelManager.save();
+            }, 500);
+        });
+        
+        this.elements.outlineContent.appendChild(textarea);
     },
 
     async generateOutline() {
@@ -1082,12 +1125,145 @@ const UIController = {
             NovelManager.save();
             this.renderOutline();
             
-            alert('大纲生成成功！');
+            const extractedCount = this.extractCharactersFromOutline(outline, novel);
+            if (extractedCount > 0) {
+                if (confirm(`大纲中检测到 ${extractedCount} 个人物，是否同步到人物设定？`)) {
+                    this.renderCharacters();
+                }
+            } else {
+                alert('大纲生成成功！');
+            }
             
         } catch (error) {
             alert('生成大纲失败：' + error.message);
             this.renderOutline();
         }
+    },
+
+    extractCharactersFromOutline(outlineText, novel) {
+        if (!outlineText || !novel) return 0;
+        
+        const existingNames = novel.characters ? novel.characters.map(c => c.name) : [];
+        let addedCount = 0;
+        
+        const characterSections = outlineText.split(/(?:主要人物|人物介绍|人物设定|【人物】)[：:]*\s*/i);
+        
+        characterSections.forEach(section => {
+            const lines = section.split('\n');
+            let currentCharacter = null;
+            
+            lines.forEach(line => {
+                line = line.trim();
+                if (!line) return;
+                
+                const nameMatch = line.match(/^[-\*•\d]+[、.．]\s*([^：:：]+)[：:：]/);
+                if (nameMatch) {
+                    const name = nameMatch[1].trim();
+                    if (name && !existingNames.includes(name)) {
+                        if (currentCharacter) {
+                            novel.characters.push(currentCharacter);
+                            existingNames.push(currentCharacter.name);
+                            addedCount++;
+                        }
+                        currentCharacter = {
+                            id: generateId(),
+                            name: name,
+                            role: '配角',
+                            gender: '',
+                            age: '',
+                            personality: '',
+                            abilities: '',
+                            background: '',
+                            relationship: '',
+                            customFields: []
+                        };
+                        
+                        const restMatch = line.match(/^[-\*•\d]+[、.．]\s*[^：:：]+[：:：]\s*(.+)$/);
+                        if (restMatch && currentCharacter) {
+                            const content = restMatch[1].trim();
+                            if (content.includes('主角')) currentCharacter.role = '主角';
+                            else if (content.includes('反派')) currentCharacter.role = '反派';
+                            currentCharacter.background = content;
+                        }
+                    } else if (name && currentCharacter && currentCharacter.name !== name) {
+                        if (currentCharacter) {
+                            novel.characters.push(currentCharacter);
+                            existingNames.push(currentCharacter.name);
+                            addedCount++;
+                        }
+                        currentCharacter = {
+                            id: generateId(),
+                            name: name,
+                            role: '配角',
+                            gender: '',
+                            age: '',
+                            personality: '',
+                            abilities: '',
+                            background: '',
+                            relationship: '',
+                            customFields: []
+                        };
+                    }
+                } else if (currentCharacter) {
+                    const lowerLine = line.toLowerCase();
+                    
+                    if (lowerLine.includes('性别') || line.includes('男') || line.includes('女')) {
+                        if (line.includes('：') || line.includes(':')) {
+                            const genderMatch = line.match(/[性別][：:：]\s*([^，,\s]+)/);
+                            if (genderMatch) {
+                                currentCharacter.gender = genderMatch[1].trim();
+                            }
+                        } else if (line.includes('男') && !line.includes('女')) {
+                            currentCharacter.gender = '男';
+                        } else if (line.includes('女') && !line.includes('男')) {
+                            currentCharacter.gender = '女';
+                        }
+                    }
+                    
+                    if (lowerLine.includes('年龄') || lowerLine.includes('年纪')) {
+                        const ageMatch = line.match(/[年齡纪][：:：]\s*([^，,\s]+)/);
+                        if (ageMatch) {
+                            currentCharacter.age = ageMatch[1].trim();
+                        }
+                    }
+                    
+                    if (lowerLine.includes('性格')) {
+                        const personalityMatch = line.match(/[性恪][：:：]\s*(.+)$/);
+                        if (personalityMatch) {
+                            currentCharacter.personality = personalityMatch[1].trim();
+                        }
+                    }
+                    
+                    if (lowerLine.includes('能力') || lowerLine.includes('技能')) {
+                        const abilityMatch = line.match(/(?:能力|技能)[：:：]\s*(.+)$/);
+                        if (abilityMatch) {
+                            currentCharacter.abilities = abilityMatch[1].trim();
+                        }
+                    }
+                    
+                    if (lowerLine.includes('背景') || lowerLine.includes('介绍')) {
+                        const bgMatch = line.match(/(?:背景|介绍)[：:：]\s*(.+)$/);
+                        if (bgMatch) {
+                            currentCharacter.background = (currentCharacter.background ? currentCharacter.background + '\n' : '') + bgMatch[1].trim();
+                        }
+                    }
+                    
+                    if (lowerLine.includes('主角')) currentCharacter.role = '主角';
+                    if (lowerLine.includes('反派')) currentCharacter.role = '反派';
+                }
+            });
+            
+            if (currentCharacter && !existingNames.includes(currentCharacter.name)) {
+                novel.characters.push(currentCharacter);
+                addedCount++;
+            }
+        });
+        
+        if (addedCount > 0) {
+            NovelManager.save();
+        }
+        
+        return addedCount;
     },
 
     importOutline() {
@@ -1105,7 +1281,17 @@ const UIController = {
         this.closeModal(this.elements.importOutlineModal);
         this.elements.importOutlineText.value = '';
         this.renderOutline();
-        alert('大纲导入成功！');
+        
+        const extractedCount = this.extractCharactersFromOutline(content, novel);
+        if (extractedCount > 0) {
+            if (confirm(`大纲中检测到 ${extractedCount} 个人物，是否同步到人物设定？`)) {
+                this.renderCharacters();
+            } else {
+                alert('大纲导入成功！');
+            }
+        } else {
+            alert('大纲导入成功！');
+        }
     },
 
     clearOutline() {
@@ -1178,8 +1364,8 @@ const UIController = {
             const character = novel.characters.find(c => c.id === characterId);
             if (character) {
                 this.elements.charName.value = character.name || '';
-                this.elements.charRole.value = character.role || '主角';
-                this.elements.charGender.value = character.gender || '男';
+                this.elements.charRole.value = character.role || '';
+                this.elements.charGender.value = character.gender || '';
                 this.elements.charAge.value = character.age || '';
                 this.elements.charPersonality.value = character.personality || '';
                 this.elements.charAbilities.value = character.abilities || '';
@@ -1195,8 +1381,8 @@ const UIController = {
             }
         } else {
             this.elements.charName.value = '';
-            this.elements.charRole.value = '主角';
-            this.elements.charGender.value = '男';
+            this.elements.charRole.value = '';
+            this.elements.charGender.value = '';
             this.elements.charAge.value = '';
             this.elements.charPersonality.value = '';
             this.elements.charAbilities.value = '';
