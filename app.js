@@ -312,6 +312,7 @@ const NovelManager = {
             updatedAt: Date.now(),
             outline: '',
             characters: [],
+            chapterOutlines: [],
             messages: [],
             fullText: ''
         };
@@ -362,22 +363,41 @@ const NovelManager = {
 // 4. 提示词模板模块
 // ==========================================
 const PromptTemplates = {
-    generateOutline: function(novelInfo, chapterCount) {
-        return `请帮我生成一个完整的小说大纲，具体要求如下：
+    generateOutline: function(novelInfo, chapterCount, characters = []) {
+        let context = `请帮我生成一个完整的小说大纲，具体要求如下：
 
 小说标题：${novelInfo.title || '待命名'}
 小说类型：${novelInfo.genre || '其他'}
 基本构思：${novelInfo.description || '请根据类型自由发挥'}
-预计章节数：${chapterCount}章
+预计章节数：${chapterCount}章`;
+
+        if (characters && characters.length > 0) {
+            context += `\n\n已有人物设定：`;
+            characters.forEach(char => {
+                context += `\n\n【${char.name}】`;
+                context += `\n角色：${char.role}`;
+                if (char.gender) context += `\n性别：${char.gender}`;
+                if (char.age) context += `\n年龄：${char.age}`;
+                if (char.personality) context += `\n性格：${char.personality}`;
+                if (char.abilities) context += `\n能力：${char.abilities}`;
+                if (char.background) context += `\n背景：${char.background}`;
+                if (char.relationship) context += `\n关系：${char.relationship}`;
+            });
+            context += `\n\n请基于以上人物设定来设计故事情节，确保人物性格和行为一致。`;
+        }
+
+        context += `
 
 请生成一个详细的大纲，包括：
 1. 故事背景设定
-2. 主要人物简介
+2. 主要人物简介（如果已有，请基于已有设定进行补充和完善）
 3. 故事主线发展脉络
-4. 分章节大纲（每章包含：章节标题、主要情节、关键转折）
+4. 分章节大纲（每章包含：章节标题、主要情节、关键转折、涉及的主要人物）
 5. 结局走向
 
 请用清晰的层次结构输出，使用Markdown格式。`;
+
+        return context;
     },
 
     generateCharacter: function(description, count = 1) {
@@ -398,6 +418,99 @@ const PromptTemplates = {
 9. 与其他人物的潜在关系
 
 请用清晰的格式输出，每个人物之间用分隔线分开。`;
+    },
+
+    generateChapterOutline: function(novel, chapterInfo, additionalIdeas = '') {
+        let context = `请帮我为以下章节生成详细的细纲，具体要求如下：
+
+小说标题：${novel.title || '待命名'}
+小说类型：${novel.genre || '其他'}
+
+当前章节信息：
+- 章节序号：${chapterInfo.chapterNumber || '待定'}
+- 章节标题：${chapterInfo.chapterTitle || '待定'}
+- 章节大纲摘要：${chapterInfo.chapterSummary || '请根据整体大纲确定'}
+
+整体小说大纲：
+${novel.outline || '暂无'}`;
+
+        if (novel.characters && novel.characters.length > 0) {
+            context += `\n\n人物设定：`;
+            novel.characters.forEach(char => {
+                context += `\n\n【${char.name}】`;
+                context += `\n角色：${char.role}`;
+                if (char.gender) context += `\n性别：${char.gender}`;
+                if (char.age) context += `\n年龄：${char.age}`;
+                if (char.personality) context += `\n性格：${char.personality}`;
+                if (char.abilities) context += `\n能力：${char.abilities}`;
+                if (char.background) context += `\n背景：${char.background}`;
+            });
+        }
+
+        if (additionalIdeas) {
+            context += `\n\n用户补充想法：${additionalIdeas}`;
+        }
+
+        context += `
+
+请生成该章节的详细细纲，包括：
+1. 本章核心目标（本章要达成什么情节目的）
+2. 出场人物（列出本章会出现的人物及他们的作用）
+3. 场景设置（本章故事发生的地点和环境描写要点）
+4. 情节发展（按时间顺序列出本章的关键情节节点，至少5个节点）
+5. 对话要点（列出本章的关键对话内容和场景）
+6. 情绪氛围（本章要营造的情绪氛围和节奏变化）
+7. 本章结尾（本章如何收尾，留下什么悬念或铺垫）
+8. 与前后章的衔接（如何承接上一章，如何为下一章铺垫）
+
+请用清晰的层次结构输出，使用Markdown格式。细纲要足够详细，以便后续可以根据细纲直接生成正文。`;
+
+        return context;
+    },
+
+    generateChapterContent: function(novel, chapterOutline, wordCount = 3000) {
+        let context = `请根据以下细纲，为小说生成详细的正文内容。
+
+小说标题：${novel.title || '待命名'}
+小说类型：${novel.genre || '其他'}
+目标字数：约${wordCount}字
+
+整体小说大纲参考：
+${novel.outline || '暂无'}
+
+章节细纲：
+${chapterOutline.content || chapterOutline.summary || '请提供细纲内容'}
+
+当前章节信息：
+- 章节序号：第${chapterOutline.chapterNumber || '?' }章
+- 章节标题：${chapterOutline.chapterTitle || '待定'}`;
+
+        if (novel.characters && novel.characters.length > 0) {
+            context += `\n\n人物设定（请严格按照以下设定描写人物性格和行为）：`;
+            novel.characters.forEach(char => {
+                context += `\n\n【${char.name}】`;
+                context += `\n角色：${char.role}`;
+                if (char.gender) context += `\n性别：${char.gender}`;
+                if (char.age) context += `\n年龄：${char.age}`;
+                if (char.personality) context += `\n性格：${char.personality}`;
+                if (char.abilities) context += `\n能力：${char.abilities}`;
+                if (char.background) context += `\n背景：${char.background}`;
+            });
+        }
+
+        context += `
+
+写作要求：
+1. 请严格按照细纲的情节发展来写，不要偏离
+2. 注意人物性格的一致性，对话要符合人物身份
+3. 描写要生动细致，包括环境描写、心理描写、动作描写
+4. 保持良好的节奏，张弛有度
+5. 字数控制在${wordCount}字左右，可以上下浮动10%
+6. 直接输出正文内容，不需要添加其他说明
+
+请开始创作：`;
+
+        return context;
     },
 
     modifySegment: function(originalText, modifyPrompt, style) {
@@ -601,7 +714,30 @@ const UIController = {
             // 生成人物表单
             genCharPrompt: document.getElementById('gen-char-prompt'),
             genCharCount: document.getElementById('gen-char-count'),
-            confirmGenCharBtn: document.getElementById('confirm-gen-char-btn')
+            confirmGenCharBtn: document.getElementById('confirm-gen-char-btn'),
+            
+            // 细纲相关
+            parseChaptersBtn: document.getElementById('parse-chapters-btn'),
+            chapterOutlinesList: document.getElementById('chapter-outlines-list'),
+            generateChapterOutlineModal: document.getElementById('generate-chapter-outline-modal'),
+            chapterOutlineSelect: document.getElementById('chapter-outline-select'),
+            chapterOutlineIdeas: document.getElementById('chapter-outline-ideas'),
+            confirmGenerateChapterOutlineBtn: document.getElementById('confirm-generate-chapter-outline-btn'),
+            
+            // 查看/编辑细纲模态框
+            viewChapterOutlineModal: document.getElementById('view-chapter-outline-modal'),
+            chapterOutlineTitle: document.getElementById('chapter-outline-title'),
+            chapterOutlineContent: document.getElementById('chapter-outline-content'),
+            saveChapterOutlineBtn: document.getElementById('save-chapter-outline-btn'),
+            generateContentFromOutlineBtn: document.getElementById('generate-content-from-outline-btn'),
+            
+            // 从细纲生成正文
+            generateChapterContentBtn: document.getElementById('generate-chapter-content-btn'),
+            generateChapterContentModal: document.getElementById('generate-chapter-content-modal'),
+            contentChapterOutlineSelect: document.getElementById('content-chapter-outline-select'),
+            chapterWordCount: document.getElementById('chapter-word-count'),
+            chapterContentIdeas: document.getElementById('chapter-content-ideas'),
+            confirmGenerateChapterContentBtn: document.getElementById('confirm-generate-chapter-content-btn')
         };
     },
 
@@ -689,6 +825,25 @@ const UIController = {
         // 生成人物表单
         this.elements.confirmGenCharBtn.addEventListener('click', () => this.generateCharacters());
         
+        // 细纲相关事件
+        this.elements.parseChaptersBtn.addEventListener('click', () => this.parseChaptersFromOutline());
+        this.elements.confirmGenerateChapterOutlineBtn.addEventListener('click', () => this.generateChapterOutline());
+        this.elements.saveChapterOutlineBtn.addEventListener('click', () => this.saveCurrentChapterOutline());
+        this.elements.generateContentFromOutlineBtn.addEventListener('click', () => this.openGenerateContentFromOutline());
+        
+        // 从细纲生成正文
+        this.elements.generateChapterContentBtn.addEventListener('click', () => this.openGenerateChapterContentModal());
+        this.elements.confirmGenerateChapterContentBtn.addEventListener('click', () => this.generateChapterContentFromOutline());
+        
+        // 字数选择选项
+        document.addEventListener('click', (e) => {
+            if (e.target.classList.contains('word-count-option')) {
+                document.querySelectorAll('.word-count-option').forEach(opt => opt.classList.remove('selected'));
+                e.target.classList.add('selected');
+                this.elements.chapterWordCount.value = e.target.dataset.count;
+            }
+        });
+        
         // 模态框通用事件
         const modals = document.querySelectorAll('.modal');
         modals.forEach(modal => {
@@ -761,6 +916,7 @@ const UIController = {
         this.renderNovelsList();
         this.renderMessages();
         this.renderOutline();
+        this.renderChapterOutlines();
         this.renderCharacters();
         this.renderEditor();
         
@@ -1084,6 +1240,16 @@ const UIController = {
         const novel = NovelManager.getCurrentNovel();
         if (!novel) return;
         
+        if (!novel.characters || novel.characters.length === 0) {
+            const goToCharacters = confirm('建议您先完成人物设定，这样生成的大纲会更加贴合人物性格和设定。\n\n是否先跳转到人物设定页面？');
+            if (goToCharacters) {
+                this.closeModal(this.elements.generateOutlineModal);
+                const charactersTab = Array.from(this.elements.tabs).find(t => t.dataset.tab === 'characters');
+                if (charactersTab) this.switchTab(charactersTab);
+                return;
+            }
+        }
+        
         if (!APIManager.hasApiKey()) {
             alert('请先在设置中配置API Key');
             this.closeModal(this.elements.generateOutlineModal);
@@ -1109,7 +1275,7 @@ const UIController = {
         
         try {
             const messages = [
-                { role: 'user', content: PromptTemplates.generateOutline(novelInfo, chapters) }
+                { role: 'user', content: PromptTemplates.generateOutline(novelInfo, chapters, novel.characters) }
             ];
             
             this.elements.outlineContent.innerHTML = `
@@ -1302,6 +1468,382 @@ const UIController = {
             novel.outline = '';
             NovelManager.save();
             this.renderOutline();
+        }
+    },
+
+    // ==========================================
+    // 细纲相关
+    // ==========================================
+    parseChaptersFromOutline() {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        if (!novel.outline || novel.outline.trim() === '') {
+            alert('请先生成或导入大纲，然后才能解析章节');
+            return;
+        }
+        
+        const outlineText = novel.outline;
+        const chapters = [];
+        
+        const chapterPatterns = [
+            /第\s*(\d+)\s*[章节篇][：:：]?\s*([^\n]+)/g,
+            /(\d+)[、.．]\s*([^\n]{5,})/g,
+            /章节?\s*(\d+)[：:：]?\s*([^\n]+)/g
+        ];
+        
+        chapterPatterns.forEach(pattern => {
+            let match;
+            while ((match = pattern.exec(outlineText)) !== null) {
+                const chapterNumber = parseInt(match[1]);
+                const chapterTitle = match[2].trim();
+                
+                if (chapterNumber > 0 && chapterTitle.length > 2) {
+                    const existingChapter = chapters.find(c => c.chapterNumber === chapterNumber);
+                    if (!existingChapter) {
+                        chapters.push({
+                            id: generateId(),
+                            chapterNumber: chapterNumber,
+                            chapterTitle: chapterTitle,
+                            summary: '',
+                            content: '',
+                            generated: false
+                        });
+                    }
+                }
+            }
+        });
+        
+        if (chapters.length === 0) {
+            alert('未能从大纲中解析出章节。请确保大纲中包含"第X章"或"1. 章节标题"格式的章节列表。');
+            return;
+        }
+        
+        chapters.sort((a, b) => a.chapterNumber - b.chapterNumber);
+        
+        if (novel.chapterOutlines && novel.chapterOutlines.length > 0) {
+            const mergeConfirmed = confirm(`已解析到 ${chapters.length} 个章节。是否合并到现有的细纲列表中？\n\n点击确定：合并（保留已有细纲）\n点击取消：替换（清空现有细纲）`);
+            
+            if (mergeConfirmed) {
+                chapters.forEach(newChapter => {
+                    const existing = novel.chapterOutlines.find(c => c.chapterNumber === newChapter.chapterNumber);
+                    if (!existing) {
+                        novel.chapterOutlines.push(newChapter);
+                    }
+                });
+                novel.chapterOutlines.sort((a, b) => a.chapterNumber - b.chapterNumber);
+            } else {
+                novel.chapterOutlines = chapters;
+            }
+        } else {
+            novel.chapterOutlines = chapters;
+        }
+        
+        NovelManager.save();
+        this.renderChapterOutlines();
+        alert(`成功解析到 ${chapters.length} 个章节！`);
+    },
+
+    renderChapterOutlines() {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        const chapterOutlines = novel.chapterOutlines || [];
+        
+        if (chapterOutlines.length === 0) {
+            this.elements.chapterOutlinesList.innerHTML = `
+                <div class="empty-list" style="grid-column: 1/-1;">
+                    <p>还没有章节细纲</p>
+                    <p style="font-size: 12px;">请先生成大纲，然后点击"从大纲解析章节"按钮</p>
+                </div>
+            `;
+            return;
+        }
+        
+        this.elements.chapterOutlinesList.innerHTML = chapterOutlines.map(chapter => `
+            <div class="chapter-outline-card ${chapter.content ? 'has-outline' : ''}" data-id="${chapter.id}">
+                <div class="chapter-outline-header">
+                    <span class="chapter-outline-number">第${chapter.chapterNumber}章</span>
+                    <span class="chapter-outline-title">${this.escapeHtml(chapter.chapterTitle)}</span>
+                    <span class="chapter-outline-status ${chapter.content ? 'completed' : 'pending'}">
+                        ${chapter.content ? '已有细纲' : '待生成'}
+                    </span>
+                </div>
+                ${chapter.content ? `
+                    <div class="chapter-outline-preview">${this.escapeHtml(chapter.content.substring(0, 200))}${chapter.content.length > 200 ? '...' : ''}</div>
+                ` : ''}
+                <div class="chapter-outline-actions">
+                    <button class="btn-sm generate-chapter-outline-btn" data-id="${chapter.id}">
+                        ${chapter.content ? '✨ 重新生成细纲' : '✨ 生成细纲'}
+                    </button>
+                    ${chapter.content ? `
+                        <button class="btn-sm view-chapter-outline-btn" data-id="${chapter.id}">👁️ 查看/编辑</button>
+                    ` : ''}
+                    <button class="btn-sm delete-chapter-outline-btn" data-id="${chapter.id}" style="color: var(--danger-color);">删除</button>
+                </div>
+            </div>
+        `).join('');
+        
+        this.elements.chapterOutlinesList.querySelectorAll('.generate-chapter-outline-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.openGenerateChapterOutlineModal(btn.dataset.id);
+            });
+        });
+        
+        this.elements.chapterOutlinesList.querySelectorAll('.view-chapter-outline-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.openViewChapterOutlineModal(btn.dataset.id);
+            });
+        });
+        
+        this.elements.chapterOutlinesList.querySelectorAll('.delete-chapter-outline-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                if (confirm('确定要删除这个章节吗？')) {
+                    novel.chapterOutlines = novel.chapterOutlines.filter(c => c.id !== btn.dataset.id);
+                    NovelManager.save();
+                    this.renderChapterOutlines();
+                }
+            });
+        });
+    },
+
+    openGenerateChapterOutlineModal(chapterId = null) {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        if (!novel.outline || novel.outline.trim() === '') {
+            alert('请先生成或导入大纲，然后才能生成细纲');
+            return;
+        }
+        
+        const chapterOutlines = novel.chapterOutlines || [];
+        
+        if (chapterOutlines.length === 0) {
+            alert('请先点击"从大纲解析章节"按钮解析章节');
+            return;
+        }
+        
+        this.elements.chapterOutlineSelect.innerHTML = '<option value="">请选择章节</option>' + 
+            chapterOutlines.map(c => 
+                `<option value="${c.id}" ${c.id === chapterId ? 'selected' : ''}>
+                    第${c.chapterNumber}章 - ${this.escapeHtml(c.chapterTitle)}
+                </option>`
+            ).join('');
+        
+        this.elements.chapterOutlineIdeas.value = '';
+        this.openModal(this.elements.generateChapterOutlineModal);
+    },
+
+    async generateChapterOutline() {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        if (!APIManager.hasApiKey()) {
+            alert('请先在设置中配置API Key');
+            this.closeModal(this.elements.generateChapterOutlineModal);
+            this.openModal(this.elements.apiSettingsModal);
+            return;
+        }
+        
+        const chapterId = this.elements.chapterOutlineSelect.value;
+        if (!chapterId) {
+            alert('请选择要生成细纲的章节');
+            return;
+        }
+        
+        const chapter = novel.chapterOutlines.find(c => c.id === chapterId);
+        if (!chapter) {
+            alert('未找到该章节');
+            return;
+        }
+        
+        const additionalIdeas = this.elements.chapterOutlineIdeas.value.trim();
+        
+        this.closeModal(this.elements.generateChapterOutlineModal);
+        
+        try {
+            const messages = [
+                { role: 'user', content: PromptTemplates.generateChapterOutline(novel, chapter, additionalIdeas) }
+            ];
+            
+            const chapterCard = this.elements.chapterOutlinesList.querySelector(`[data-id="${chapterId}"]`);
+            if (chapterCard) {
+                chapterCard.innerHTML = `
+                    <div style="text-align: center; padding: 20px;">
+                        <span class="loading"></span>
+                        <p style="margin-top: 12px;">正在生成第${chapter.chapterNumber}章细纲...</p>
+                    </div>
+                `;
+            }
+            
+            const outline = await APIManager.callAPI(messages);
+            
+            chapter.content = outline;
+            chapter.generated = true;
+            NovelManager.save();
+            this.renderChapterOutlines();
+            
+            alert(`第${chapter.chapterNumber}章细纲生成成功！`);
+            
+        } catch (error) {
+            alert('生成细纲失败：' + error.message);
+            this.renderChapterOutlines();
+        }
+    },
+
+    openViewChapterOutlineModal(chapterId) {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        const chapter = novel.chapterOutlines.find(c => c.id === chapterId);
+        if (!chapter) {
+            alert('未找到该章节');
+            return;
+        }
+        
+        this.editingChapterOutlineId = chapterId;
+        
+        this.elements.chapterOutlineTitle.textContent = `第${chapter.chapterNumber}章 - ${chapter.chapterTitle}`;
+        this.elements.chapterOutlineContent.value = chapter.content || '';
+        
+        this.openModal(this.elements.viewChapterOutlineModal);
+    },
+
+    saveCurrentChapterOutline() {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel || !this.editingChapterOutlineId) return;
+        
+        const chapter = novel.chapterOutlines.find(c => c.id === this.editingChapterOutlineId);
+        if (!chapter) return;
+        
+        chapter.content = this.elements.chapterOutlineContent.value;
+        chapter.generated = true;
+        NovelManager.save();
+        
+        this.closeModal(this.elements.viewChapterOutlineModal);
+        this.renderChapterOutlines();
+        alert('细纲已保存！');
+    },
+
+    openGenerateContentFromOutline() {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel || !this.editingChapterOutlineId) return;
+        
+        const chapter = novel.chapterOutlines.find(c => c.id === this.editingChapterOutlineId);
+        if (!chapter) return;
+        
+        if (!chapter.content) {
+            alert('该章节还没有细纲，请先生成细纲');
+            return;
+        }
+        
+        this.closeModal(this.elements.viewChapterOutlineModal);
+        
+        this.openGenerateChapterContentModal(chapter.id);
+    },
+
+    // ==========================================
+    // 从细纲生成正文相关
+    // ==========================================
+    openGenerateChapterContentModal(chapterId = null) {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        const chapterOutlines = (novel.chapterOutlines || []).filter(c => c.content && c.content.trim() !== '');
+        
+        if (chapterOutlines.length === 0) {
+            alert('没有可用的细纲，请先生成细纲');
+            return;
+        }
+        
+        this.elements.contentChapterOutlineSelect.innerHTML = '<option value="">请选择细纲</option>' + 
+            chapterOutlines.map(c => 
+                `<option value="${c.id}" ${c.id === chapterId ? 'selected' : ''}>
+                    第${c.chapterNumber}章 - ${this.escapeHtml(c.chapterTitle)}
+                </option>`
+            ).join('');
+        
+        this.elements.chapterWordCount.value = 3000;
+        this.elements.chapterContentIdeas.value = '';
+        
+        document.querySelectorAll('.word-count-option').forEach(opt => {
+            opt.classList.remove('selected');
+            if (opt.dataset.count === '3000') {
+                opt.classList.add('selected');
+            }
+        });
+        
+        this.openModal(this.elements.generateChapterContentModal);
+    },
+
+    async generateChapterContentFromOutline() {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        if (!APIManager.hasApiKey()) {
+            alert('请先在设置中配置API Key');
+            this.closeModal(this.elements.generateChapterContentModal);
+            this.openModal(this.elements.apiSettingsModal);
+            return;
+        }
+        
+        const chapterId = this.elements.contentChapterOutlineSelect.value;
+        if (!chapterId) {
+            alert('请选择要生成正文的细纲');
+            return;
+        }
+        
+        const chapter = novel.chapterOutlines.find(c => c.id === chapterId);
+        if (!chapter) {
+            alert('未找到该章节');
+            return;
+        }
+        
+        const wordCount = parseInt(this.elements.chapterWordCount.value) || 3000;
+        const additionalIdeas = this.elements.chapterContentIdeas.value.trim();
+        
+        this.closeModal(this.elements.generateChapterContentModal);
+        
+        try {
+            let prompt = PromptTemplates.generateChapterContent(novel, chapter, wordCount);
+            if (additionalIdeas) {
+                prompt += `\n\n用户补充要求：${additionalIdeas}`;
+            }
+            
+            const messages = [
+                { role: 'user', content: prompt }
+            ];
+            
+            this.switchTab(Array.from(this.elements.tabs).find(t => t.dataset.tab === 'editor'));
+            
+            this.elements.editorContent.innerHTML = `
+                <div style="text-align: center; padding: 40px; color: var(--text-muted);">
+                    <span class="loading"></span>
+                    <p style="margin-top: 16px;">正在生成第${chapter.chapterNumber}章正文，预计${wordCount}字...</p>
+                    <p style="font-size: 12px; margin-top: 8px;">请稍候，这可能需要一些时间...</p>
+                </div>
+            `;
+            
+            let fullContent = `\n\n# 第${chapter.chapterNumber}章 ${chapter.chapterTitle}\n\n`;
+            
+            await APIManager.callAPIStream(messages, (chunk) => {
+                fullContent += chunk;
+                this.elements.editorContent.innerHTML = this.escapeHtml(fullContent).replace(/\n/g, '<br>');
+                this.elements.editorContent.scrollTop = this.elements.editorContent.scrollHeight;
+            });
+            
+            novel.fullText += fullContent;
+            NovelManager.save();
+            this.renderEditor();
+            
+            alert(`第${chapter.chapterNumber}章正文生成完成！`);
+            
+        } catch (error) {
+            alert('生成正文失败：' + error.message);
+            this.renderEditor();
         }
     },
 
@@ -1848,6 +2390,20 @@ const UIController = {
                 if (char.relationship) exportContent += `- 关系：${char.relationship}\n`;
                 exportContent += '\n';
             });
+        }
+        
+        if (novel.chapterOutlines && novel.chapterOutlines.length > 0) {
+            const hasOutlines = novel.chapterOutlines.some(c => c.content && c.content.trim() !== '');
+            if (hasOutlines) {
+                exportContent += `## 章节细纲\n\n`;
+                novel.chapterOutlines.forEach(chapter => {
+                    if (chapter.content && chapter.content.trim() !== '') {
+                        exportContent += `### 第${chapter.chapterNumber}章 ${chapter.chapterTitle}\n\n`;
+                        exportContent += chapter.content + '\n\n';
+                        exportContent += '---\n\n';
+                    }
+                });
+            }
         }
         
         if (novel.fullText) {
