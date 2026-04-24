@@ -14,7 +14,8 @@ const STORAGE_KEYS = {
 const DEFAULT_API_SETTINGS = {
     apiKey: '',
     model: 'qwen-max',
-    temperature: 0.7
+    temperature: 0.7,
+    savedModels: ['qwen-max', 'qwen-plus', 'qwen-turbo']
 };
 
 // 生成唯一ID
@@ -76,6 +77,101 @@ const APIManager = {
 
     hasApiKey() {
         return this.settings.apiKey && this.settings.apiKey.trim().length > 0;
+    },
+
+    getSavedModels() {
+        return this.settings.savedModels || DEFAULT_API_SETTINGS.savedModels;
+    },
+
+    addSavedModel(modelId) {
+        if (!modelId || !modelId.trim()) return false;
+        
+        const trimmedModelId = modelId.trim();
+        const savedModels = this.getSavedModels();
+        
+        if (!savedModels.includes(trimmedModelId)) {
+            savedModels.unshift(trimmedModelId);
+            this.saveSettings({ savedModels: savedModels });
+            return true;
+        }
+        return false;
+    },
+
+    removeSavedModel(modelId) {
+        const savedModels = this.getSavedModels();
+        const index = savedModels.indexOf(modelId);
+        if (index !== -1) {
+            savedModels.splice(index, 1);
+            this.saveSettings({ savedModels: savedModels });
+            return true;
+        }
+        return false;
+    },
+
+    async testConnection(apiKey, modelId) {
+        if (!apiKey || !apiKey.trim()) {
+            return { success: false, message: '请输入API Key' };
+        }
+
+        if (!modelId || !modelId.trim()) {
+            return { success: false, message: '请输入模型ID' };
+        }
+
+        const url = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+        
+        const requestBody = {
+            model: modelId.trim(),
+            messages: [
+                { role: 'user', content: 'Hi' }
+            ],
+            max_tokens: 10
+        };
+
+        try {
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${apiKey.trim()}`
+                },
+                body: JSON.stringify(requestBody)
+            });
+
+            if (!response.ok) {
+                let errorMessage = `HTTP错误: ${response.status}`;
+                try {
+                    const errorData = await response.json();
+                    if (errorData.error) {
+                        if (errorData.error.message) {
+                            errorMessage = errorData.error.message;
+                        } else if (typeof errorData.error === 'string') {
+                            errorMessage = errorData.error;
+                        }
+                    }
+                } catch (e) {
+                    // 解析错误时保持原始消息
+                }
+                return { success: false, message: errorMessage };
+            }
+
+            const data = await response.json();
+            if (data.choices && data.choices.length > 0) {
+                return { 
+                    success: true, 
+                    message: `连接成功！模型 "${modelId}" 可以正常使用。` 
+                };
+            } else {
+                return { success: false, message: 'API返回格式异常' };
+            }
+
+        } catch (error) {
+            console.error('API测试错误:', error);
+            let errorMessage = '网络错误，请检查网络连接';
+            if (error.message) {
+                errorMessage = error.message;
+            }
+            return { success: false, message: errorMessage };
+        }
     },
 
     async callAPI(messages, options = {}) {
@@ -470,6 +566,9 @@ const UIController = {
             apiTemperature: document.getElementById('api-temperature'),
             temperatureValue: document.getElementById('temperature-value'),
             saveApiBtn: document.getElementById('save-api-btn'),
+            testApiBtn: document.getElementById('test-api-btn'),
+            testResult: document.getElementById('test-result'),
+            savedModelsList: document.getElementById('saved-models-list'),
             
             // 生成大纲表单
             outlinePrompt: document.getElementById('outline-prompt'),
@@ -509,7 +608,6 @@ const UIController = {
     bindEvents() {
         // 侧边栏事件
         this.elements.newNovelBtn.addEventListener('click', () => this.openModal(this.elements.newNovelModal));
-        this.elements.apiSettingsBtn.addEventListener('click', () => this.openModal(this.elements.apiSettingsModal));
         
         // 标签页切换
         this.elements.tabs.forEach(tab => {
@@ -554,6 +652,12 @@ const UIController = {
             this.elements.temperatureValue.textContent = e.target.value;
         });
         this.elements.saveApiBtn.addEventListener('click', () => this.saveApiSettings());
+        this.elements.testApiBtn.addEventListener('click', () => this.testApiConnection());
+        
+        this.elements.apiSettingsBtn.addEventListener('click', () => {
+            this.loadApiSettings();
+            this.openModal(this.elements.apiSettingsModal);
+        });
         
         // 生成大纲表单
         this.elements.confirmGenerateOutlineBtn.addEventListener('click', () => this.generateOutline());
@@ -1439,16 +1543,90 @@ const UIController = {
         this.elements.apiModel.value = settings.model || 'qwen-max';
         this.elements.apiTemperature.value = settings.temperature || 0.7;
         this.elements.temperatureValue.textContent = settings.temperature || 0.7;
+        
+        this.elements.testResult.classList.add('hidden');
+        
+        this.renderSavedModels();
+    },
+
+    renderSavedModels() {
+        const savedModels = APIManager.getSavedModels();
+        
+        if (!savedModels || savedModels.length === 0) {
+            this.elements.savedModelsList.innerHTML = '<span style="color: var(--text-muted); font-size: 13px;">暂无保存的模型</span>';
+            return;
+        }
+        
+        this.elements.savedModelsList.innerHTML = savedModels.map(model => `
+            <span class="saved-model-tag" data-model="${this.escapeHtml(model)}">
+                ${this.escapeHtml(model)}
+                <span class="remove" data-model="${this.escapeHtml(model)}">&times;</span>
+            </span>
+        `).join('');
+        
+        this.elements.savedModelsList.querySelectorAll('.saved-model-tag').forEach(tag => {
+            tag.addEventListener('click', (e) => {
+                if (e.target.classList.contains('remove')) {
+                    return;
+                }
+                const model = tag.dataset.model;
+                this.elements.apiModel.value = model;
+            });
+        });
+        
+        this.elements.savedModelsList.querySelectorAll('.saved-model-tag .remove').forEach(removeBtn => {
+            removeBtn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const model = removeBtn.dataset.model;
+                if (confirm(`确定要删除模型 "${model}" 吗？`)) {
+                    APIManager.removeSavedModel(model);
+                    this.renderSavedModels();
+                }
+            });
+        });
+    },
+
+    async testApiConnection() {
+        const apiKey = this.elements.apiKey.value.trim();
+        const modelId = this.elements.apiModel.value.trim();
+        
+        this.elements.testResult.className = 'test-result loading';
+        this.elements.testResult.classList.remove('hidden');
+        this.elements.testResult.innerHTML = '<span class="test-result-icon">⏳</span>正在测试连接...';
+        
+        const result = await APIManager.testConnection(apiKey, modelId);
+        
+        if (result.success) {
+            this.elements.testResult.className = 'test-result success';
+            this.elements.testResult.innerHTML = `<span class="test-result-icon">✅</span>${result.message}`;
+            
+            if (modelId) {
+                APIManager.addSavedModel(modelId);
+                this.renderSavedModels();
+            }
+        } else {
+            this.elements.testResult.className = 'test-result error';
+            this.elements.testResult.innerHTML = `<span class="test-result-icon">❌</span>${result.message}`;
+        }
     },
 
     saveApiSettings() {
+        const modelId = this.elements.apiModel.value.trim();
+        
+        if (!modelId) {
+            alert('请输入模型ID');
+            return;
+        }
+        
         const settings = {
             apiKey: this.elements.apiKey.value.trim(),
-            model: this.elements.apiModel.value,
+            model: modelId,
             temperature: parseFloat(this.elements.apiTemperature.value)
         };
         
         APIManager.saveSettings(settings);
+        APIManager.addSavedModel(modelId);
+        
         this.closeModal(this.elements.apiSettingsModal);
         alert('API设置已保存！');
     },
