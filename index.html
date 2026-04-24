@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI小说助手</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- 左侧边栏：小说列表 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h1>AI小说助手</h1>
+                <button id="new-novel-btn" class="btn btn-primary">+ 新建小说</button>
+            </div>
+            <div class="novels-list">
+                <h2>我的小说</h2>
+                <div id="novels-container"></div>
+            </div>
+            <div class="sidebar-footer">
+                <button id="api-settings-btn" class="btn btn-secondary">⚙️ API设置</button>
+            </div>
+        </aside>
+
+        <!-- 主内容区：对话界面 -->
+        <main class="main-content">
+            <!-- 没有选择小说时的提示 -->
+            <div id="no-novel-selected" class="empty-state">
+                <h2>选择或创建一本小说开始创作</h2>
+                <p>点击左侧"+ 新建小说"按钮开始你的创作之旅</p>
+            </div>
+
+            <!-- 小说工作台（默认隐藏） -->
+            <div id="novel-workspace" class="novel-workspace hidden">
+                <!-- 顶部导航：大纲/对话/人物标签 -->
+                <div class="workspace-header">
+                    <div class="tabs">
+                        <button class="tab active" data-tab="conversation">对话创作</button>
+                        <button class="tab" data-tab="outline">小说大纲</button>
+                        <button class="tab" data-tab="characters">人物设定</button>
+                        <button class="tab" data-tab="editor">文本编辑</button>
+                    </div>
+                    <div class="workspace-actions">
+                        <button id="save-novel-btn" class="btn btn-outline">💾 保存</button>
+                        <button id="export-novel-btn" class="btn btn-outline">📤 导出</button>
+                    </div>
+                </div>
+
+                <!-- 对话创作面板 -->
+                <div id="conversation-panel" class="panel active">
+                    <div class="conversation-container">
+                        <div id="messages-container"></div>
+                    </div>
+                    <div class="input-container">
+                        <div class="input-toolbar">
+                            <button id="insert-outline-btn" class="btn-sm" title="插入大纲参考">📋</button>
+                            <button id="insert-character-btn" class="btn-sm" title="插入人物参考">👤</button>
+                            <button id="regenerate-btn" class="btn-sm" title="重新生成">🔄</button>
+                        </div>
+                        <textarea id="user-input" placeholder="描述你想创作的内容，AI将帮助你完成..."></textarea>
+                        <div class="input-actions">
+                            <button id="send-btn" class="btn btn-primary">发送</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 大纲面板 -->
+                <div id="outline-panel" class="panel">
+                    <div class="outline-container">
+                        <div class="outline-actions">
+                            <button id="generate-outline-btn" class="btn btn-primary">✨ 自动生成大纲</button>
+                            <button id="import-outline-btn" class="btn btn-secondary">📥 导入大纲</button>
+                            <button id="clear-outline-btn" class="btn btn-danger">🗑️ 清空大纲</button>
+                        </div>
+                        <div id="outline-content"></div>
+                    </div>
+                </div>
+
+                <!-- 人物设定面板 -->
+                <div id="characters-panel" class="panel">
+                    <div class="characters-container">
+                        <div class="characters-actions">
+                            <button id="new-character-btn" class="btn btn-primary">+ 添加人物</button>
+                            <button id="generate-character-btn" class="btn btn-secondary">✨ AI生成人物</button>
+                        </div>
+                        <div id="characters-list"></div>
+                    </div>
+                </div>
+
+                <!-- 文本编辑面板 -->
+                <div id="editor-panel" class="panel">
+                    <div class="editor-container">
+                        <div class="editor-toolbar">
+                            <button id="select-segment-btn" class="btn btn-primary">🎯 选择修改片段</button>
+                            <button id="modify-segment-btn" class="btn btn-secondary">✏️ 修改选中片段</button>
+                        </div>
+                        <div id="editor-content" contenteditable="true"></div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 模态框：新建小说 -->
+    <div id="new-novel-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>新建小说</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="novel-title">小说标题</label>
+                    <input type="text" id="novel-title" placeholder="输入小说标题">
+                </div>
+                <div class="form-group">
+                    <label for="novel-genre">小说类型</label>
+                    <select id="novel-genre">
+                        <option value="玄幻">玄幻</option>
+                        <option value="都市">都市</option>
+                        <option value="科幻">科幻</option>
+                        <option value="历史">历史</option>
+                        <option value="言情">言情</option>
+                        <option value="悬疑">悬疑</option>
+                        <option value="其他">其他</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="novel-description">小说简介（可选）</label>
+                    <textarea id="novel-description" placeholder="简单描述一下你的小说构思..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="create-novel-btn" class="btn btn-primary">创建</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框：API设置 -->
+    <div id="api-settings-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>API设置</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="api-key">百炼平台 API Key</label>
+                    <input type="password" id="api-key" placeholder="输入你的API Key">
+                    <p class="form-hint">API Key将只保存在本地浏览器中，不会上传到任何服务器</p>
+                </div>
+                <div class="form-group">
+                    <label for="api-model">模型选择</label>
+                    <select id="api-model">
+                        <option value="qwen-max">qwen-max</option>
+                        <option value="qwen-plus">qwen-plus</option>
+                        <option value="qwen-turbo">qwen-turbo</option>
+                        <option value="qwen-vl-plus">qwen-vl-plus</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="api-temperature">创意度 (温度)</label>
+                    <input type="range" id="api-temperature" min="0" max="1" step="0.1" value="0.7">
+                    <span id="temperature-value">0.7</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="save-api-btn" class="btn btn-primary">保存设置</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框：生成大纲 -->
+    <div id="generate-outline-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>生成小说大纲</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="outline-prompt">请描述你的小说构思</label>
+                    <textarea id="outline-prompt" placeholder="例如：我想写一个关于穿越到古代的科学家，利用现代知识改变历史的故事..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="outline-chapters">预计章节数</label>
+                    <input type="number" id="outline-chapters" min="5" max="100" value="20">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="confirm-generate-outline-btn" class="btn btn-primary">生成大纲</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框：人物设定编辑 -->
+    <div id="character-editor-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>编辑人物设定</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="char-name">人物姓名</label>
+                    <input type="text" id="char-name" placeholder="输入人物姓名">
+                </div>
+                <div class="form-group">
+                    <label for="char-role">人物角色</label>
+                    <select id="char-role">
+                        <option value="主角">主角</option>
+                        <option value="配角">配角</option>
+                        <option value="反派">反派</option>
+                        <option value="路人">路人</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="char-gender">性别</label>
+                    <select id="char-gender">
+                        <option value="男">男</option>
+                        <option value="女">女</option>
+                        <option value="不详">不详</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="char-age">年龄</label>
+                    <input type="text" id="char-age" placeholder="例如：25岁 / 千岁">
+                </div>
+                <div class="form-group">
+                    <label for="char-personality">性格特点</label>
+                    <textarea id="char-personality" placeholder="描述人物的性格特点..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="char-abilities">能力/技能</label>
+                    <textarea id="char-abilities" placeholder="描述人物的能力或技能..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="char-background">背景故事</label>
+                    <textarea id="char-background" placeholder="描述人物的背景故事..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="char-relationship">人物关系</label>
+                    <textarea id="char-relationship" placeholder="描述与其他人物的关系..."></textarea>
+                </div>
+                <div id="custom-fields-container"></div>
+                <button id="add-custom-field-btn" class="btn btn-outline">+ 添加自定义字段</button>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="save-character-btn" class="btn btn-primary">保存人物</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框：修改选段 -->
+    <div id="modify-segment-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>修改选段</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>选中的原文：</label>
+                    <div id="selected-text-preview" class="text-preview"></div>
+                </div>
+                <div class="form-group">
+                    <label for="modify-prompt">请描述你想要如何修改这段文字：</label>
+                    <textarea id="modify-prompt" placeholder="例如：让这段对话更紧张刺激 / 把场景描写得更详细 / 改变人物的语气..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="modify-style">修改风格：</label>
+                    <select id="modify-style">
+                        <option value="default">保持原有风格</option>
+                        <option value="expand">扩写（增加细节）</option>
+                        <option value="condense">缩写（精简内容）</option>
+                        <option value="rewrite">改写（重新组织语言）</option>
+                        <option value="polish">润色（优化表达）</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="confirm-modify-btn" class="btn btn-primary">开始修改</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 导入大纲模态框 -->
+    <div id="import-outline-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>导入大纲</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>粘贴你的大纲内容：</label>
+                    <textarea id="import-outline-text" placeholder="粘贴你的小说大纲内容，支持Markdown格式..."></textarea>
+                </div>
+                <p class="form-hint">支持直接粘贴文本或Markdown格式的大纲</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="confirm-import-outline-btn" class="btn btn-primary">导入</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 生成人物模态框 -->
+    <div id="generate-character-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>AI生成人物设定</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="gen-char-prompt">描述你想要的人物：</label>
+                    <textarea id="gen-char-prompt" placeholder="例如：一个冷酷的杀手，但内心深处有着不为人知的温柔..."></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="gen-char-count">生成人物数量：</label>
+                    <input type="number" id="gen-char-count" min="1" max="5" value="1">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="confirm-gen-char-btn" class="btn btn-primary">生成人物</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
