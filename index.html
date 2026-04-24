@@ -74,6 +74,14 @@
                             <button id="clear-outline-btn" class="btn btn-danger">🗑️ 清空大纲</button>
                         </div>
                         <div id="outline-content"></div>
+                        
+                        <div class="chapter-outline-section">
+                            <div class="section-header">
+                                <h3>章节细纲</h3>
+                                <button id="parse-chapters-btn" class="btn btn-secondary">📋 从大纲解析章节</button>
+                            </div>
+                            <div id="chapter-outlines-list"></div>
+                        </div>
                     </div>
                 </div>
 
@@ -94,6 +102,7 @@
                         <div class="editor-toolbar">
                             <button id="select-segment-btn" class="btn btn-primary">🎯 选择修改片段</button>
                             <button id="modify-segment-btn" class="btn btn-secondary">✏️ 修改选中片段</button>
+                            <button id="generate-chapter-content-btn" class="btn btn-primary">📝 从细纲生成正文</button>
                         </div>
                         <div id="editor-content" contenteditable="true"></div>
                     </div>
@@ -339,6 +348,89 @@
             <div class="modal-footer">
                 <button class="btn btn-secondary modal-cancel">取消</button>
                 <button id="confirm-gen-char-btn" class="btn btn-primary">生成人物</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 生成细纲模态框 -->
+    <div id="generate-chapter-outline-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>生成章节细纲</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>选择章节：</label>
+                    <select id="chapter-outline-select">
+                        <option value="">请选择章节</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="chapter-outline-ideas">补充想法（可选）：</label>
+                    <textarea id="chapter-outline-ideas" placeholder="例如：增加一个紧张的追逐场景，让主角在逃脱时遇到意外..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="confirm-generate-chapter-outline-btn" class="btn btn-primary">生成细纲</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 查看/编辑细纲模态框 -->
+    <div id="view-chapter-outline-modal" class="modal hidden">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h2 id="chapter-outline-title">章节细纲</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>细纲内容：</label>
+                    <textarea id="chapter-outline-content" placeholder="细纲内容将显示在这里..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="save-chapter-outline-btn" class="btn btn-primary">保存修改</button>
+                <button id="generate-content-from-outline-btn" class="btn btn-primary">📝 生成正文</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 从细纲生成正文模态框 -->
+    <div id="generate-chapter-content-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>从细纲生成正文</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>选择细纲：</label>
+                    <select id="content-chapter-outline-select">
+                        <option value="">请选择已有的细纲</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="chapter-word-count">目标字数：</label>
+                    <div class="word-count-options">
+                        <span class="word-count-option" data-count="2000">2000字</span>
+                        <span class="word-count-option" data-count="3000">3000字</span>
+                        <span class="word-count-option" data-count="5000">5000字</span>
+                        <span class="word-count-option" data-count="8000">8000字</span>
+                    </div>
+                    <input type="number" id="chapter-word-count" min="500" max="20000" value="3000" placeholder="或输入自定义字数">
+                </div>
+                <div class="form-group">
+                    <label for="chapter-content-ideas">补充要求（可选）：</label>
+                    <textarea id="chapter-content-ideas" placeholder="例如：增加更多心理描写，让对话更加幽默..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="confirm-generate-chapter-content-btn" class="btn btn-primary">开始生成</button>
             </div>
         </div>
     </div>
