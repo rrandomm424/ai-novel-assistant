@@ -401,17 +401,32 @@ const PromptTemplates = {
 用简短的几句话描述整个故事的起承转合。
 
 ## 第四部分：分章节大纲
-**重要要求：每章必须使用以下精确格式，以"【章节X】"开头：**
 
-【章节1】章节标题：这里写第一章的标题
+**【重要！强制格式要求】**
+
+每一章**必须**用以下精确格式开始和结束：
+
+**开始标记：@@@第X章@@@**
+**结束标记：@@@第X章结束@@@**
+
+X是章节的数字编号（如1、2、3...）
+
+示例格式：
+
+@@@第1章@@@
+章节标题：这里写第一章的标题
 主要情节：这里写本章的主要情节
 关键转折：这里写本章的关键转折
 涉及人物：列出本章涉及的主要人物
+其他详细内容：...
+@@@第1章结束@@@
 
-【章节2】章节标题：这里写第二章的标题
+@@@第2章@@@
+章节标题：这里写第二章的标题
 主要情节：...
 关键转折：...
 涉及人物：...
+@@@第2章结束@@@
 
 ...以此类推，直到第${chapterCount}章
 
@@ -419,14 +434,24 @@ const PromptTemplates = {
 描述故事的最终结局。
 ---
 
-**非常重要的格式要求**：
-1. 分章节大纲部分**必须**从"## 第四部分：分章节大纲"开始
-2. 每个章节**必须**以"【章节X】"开头（X是数字）
-3. 每个章节标题行**必须**以"章节标题："开头
-4. 不要使用"第X章"、"1."、"一、"等其他格式
-5. 每个章节内容要完整，包括主要情节、关键转折、涉及人物
+**【极端重要！必须严格遵守】**
 
-只有严格按照这个格式输出，后续才能正确解析出章节信息。`;
+1. **@@@第X章@@@** 是章节的**开始标记**，X必须是纯数字
+2. **@@@第X章结束@@@** 是章节的**结束标记**，X必须与开始标记的数字一致
+3. 章节标题行必须用"章节标题："开头
+4. 开始标记和结束标记必须**单独一行**，前后不要有其他文字
+5. 绝对不要使用"【章节X】"、"第X章"、"1."、"一、"等其他格式
+6. 必须生成**正好${chapterCount}章**，章节编号从1到${chapterCount}连续
+
+【示例】：
+@@@第1章@@@
+章节标题：初入异世
+主要情节：主角穿越到一个陌生的世界，发现自己身处一片森林...
+关键转折：主角在森林中发现了一个神秘的发光物体...
+涉及人物：主角（林风）、神秘老者
+@@@第1章结束@@@
+
+只有严格按照这个格式输出，后续系统才能**100%准确**地解析出每一章的内容！`;
 
         return context;
     },
@@ -749,12 +774,26 @@ const UIController = {
             
             // 细纲相关
             parseChaptersBtn: document.getElementById('parse-chapters-btn'),
+            manualAddChapterBtn: document.getElementById('manual-add-chapter-btn'),
+            viewOutlineForManualBtn: document.getElementById('view-outline-for-manual-btn'),
             generateAllChapterOutlinesBtn: document.getElementById('generate-all-chapter-outlines-btn'),
             chapterOutlinesList: document.getElementById('chapter-outlines-list'),
             generateChapterOutlineModal: document.getElementById('generate-chapter-outline-modal'),
             chapterOutlineSelect: document.getElementById('chapter-outline-select'),
             chapterOutlineIdeas: document.getElementById('chapter-outline-ideas'),
             confirmGenerateChapterOutlineBtn: document.getElementById('confirm-generate-chapter-outline-btn'),
+            
+            // 手动添加章节模态框
+            manualAddChapterModal: document.getElementById('manual-add-chapter-modal'),
+            manualChapterNumber: document.getElementById('manual-chapter-number'),
+            manualChapterTitle: document.getElementById('manual-chapter-title'),
+            manualChapterSummary: document.getElementById('manual-chapter-summary'),
+            confirmManualAddChapterBtn: document.getElementById('confirm-manual-add-chapter-btn'),
+            
+            // 查看大纲内容模态框（用于手动复制）
+            viewOutlineForManualModal: document.getElementById('view-outline-for-manual-modal'),
+            outlineForManualCopy: document.getElementById('outline-for-manual-copy'),
+            copyAllOutlineBtn: document.getElementById('copy-all-outline-btn'),
             
             // 查看/编辑细纲模态框
             viewChapterOutlineModal: document.getElementById('view-chapter-outline-modal'),
@@ -859,12 +898,28 @@ const UIController = {
         
         // 细纲相关事件
         this.elements.parseChaptersBtn.addEventListener('click', () => this.parseChaptersFromOutline());
+        
+        if (this.elements.manualAddChapterBtn) {
+            this.elements.manualAddChapterBtn.addEventListener('click', () => this.openManualAddChapterModal());
+        }
+        if (this.elements.viewOutlineForManualBtn) {
+            this.elements.viewOutlineForManualBtn.addEventListener('click', () => this.openViewOutlineForManualModal());
+        }
         if (this.elements.generateAllChapterOutlinesBtn) {
             this.elements.generateAllChapterOutlinesBtn.addEventListener('click', () => this.generateAllChapterOutlines());
         }
+        
         this.elements.confirmGenerateChapterOutlineBtn.addEventListener('click', () => this.generateChapterOutline());
         this.elements.saveChapterOutlineBtn.addEventListener('click', () => this.saveCurrentChapterOutline());
         this.elements.generateContentFromOutlineBtn.addEventListener('click', () => this.openGenerateContentFromOutline());
+        
+        // 手动添加章节相关
+        if (this.elements.confirmManualAddChapterBtn) {
+            this.elements.confirmManualAddChapterBtn.addEventListener('click', () => this.confirmManualAddChapter());
+        }
+        if (this.elements.copyAllOutlineBtn) {
+            this.elements.copyAllOutlineBtn.addEventListener('click', () => this.copyAllOutlineToClipboard());
+        }
         
         // 从细纲生成正文
         this.elements.generateChapterContentBtn.addEventListener('click', () => this.openGenerateChapterContentModal());
@@ -1509,6 +1564,108 @@ const UIController = {
     // ==========================================
     // 细纲相关
     // ==========================================
+    
+    openManualAddChapterModal() {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        this.elements.manualChapterNumber.value = '';
+        this.elements.manualChapterTitle.value = '';
+        this.elements.manualChapterSummary.value = '';
+        
+        this.openModal(this.elements.manualAddChapterModal);
+    },
+
+    openViewOutlineForManualModal() {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        if (!novel.outline || novel.outline.trim() === '') {
+            alert('还没有大纲内容，请先生成或导入大纲');
+            return;
+        }
+        
+        this.elements.outlineForManualCopy.value = novel.outline;
+        this.openModal(this.elements.viewOutlineForManualModal);
+    },
+
+    confirmManualAddChapter() {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        const chapterNumber = parseInt(this.elements.manualChapterNumber.value);
+        const chapterTitle = this.elements.manualChapterTitle.value.trim();
+        const chapterSummary = this.elements.manualChapterSummary.value.trim();
+        
+        if (!chapterNumber || chapterNumber < 1) {
+            alert('请输入有效的章节序号');
+            return;
+        }
+        
+        if (!chapterTitle) {
+            alert('请输入章节标题');
+            return;
+        }
+        
+        const existingChapter = novel.chapterOutlines?.find(c => c.chapterNumber === chapterNumber);
+        if (existingChapter) {
+            const overwrite = confirm(`第${chapterNumber}章已存在（"${existingChapter.chapterTitle}"）。\n\n是否覆盖？`);
+            if (!overwrite) return;
+            
+            existingChapter.chapterTitle = chapterTitle;
+            existingChapter.summary = chapterSummary;
+        } else {
+            if (!novel.chapterOutlines) {
+                novel.chapterOutlines = [];
+            }
+            
+            novel.chapterOutlines.push({
+                id: generateId(),
+                chapterNumber: chapterNumber,
+                chapterTitle: chapterTitle,
+                summary: chapterSummary,
+                content: '',
+                generated: false,
+                manuallyAdded: true
+            });
+        }
+        
+        novel.chapterOutlines.sort((a, b) => a.chapterNumber - b.chapterNumber);
+        NovelManager.save();
+        
+        this.closeModal(this.elements.manualAddChapterModal);
+        this.renderChapterOutlines();
+        
+        alert(`第${chapterNumber}章"${chapterTitle}"已添加成功！`);
+    },
+
+    copyAllOutlineToClipboard() {
+        const outlineText = this.elements.outlineForManualCopy.value;
+        if (!outlineText) {
+            alert('没有可复制的内容');
+            return;
+        }
+        
+        this.elements.outlineForManualCopy.select();
+        this.elements.outlineForManualCopy.setSelectionRange(0, 99999);
+        
+        try {
+            navigator.clipboard.writeText(outlineText).then(() => {
+                alert('已复制到剪贴板！\n\n现在可以：\n1. 关闭此窗口\n2. 点击"手动添加章节"\n3. 粘贴到章节内容框中');
+            }).catch(err => {
+                document.execCommand('copy');
+                alert('已尝试复制到剪贴板！');
+            });
+        } catch (e) {
+            try {
+                document.execCommand('copy');
+                alert('已尝试复制到剪贴板！');
+            } catch (e2) {
+                alert('复制失败，请手动选中文本后按 Ctrl+C 复制');
+            }
+        }
+    },
+
     parseChaptersFromOutline() {
         const novel = NovelManager.getCurrentNovel();
         if (!novel) return;
@@ -1528,7 +1685,7 @@ const UIController = {
         }
         
         if (chapters.length === 0) {
-            alert('未能从大纲中解析出章节。\n\n建议：\n1. 使用"自动生成大纲"功能，它会按照标准格式生成章节\n2. 或确保大纲中包含"【章节X】章节标题：..."格式的章节列表');
+            alert('未能从大纲中解析出章节。\n\n【正确格式要求】：\n1. 使用"自动生成大纲"功能，它会按照 @@@第X章@@@ 格式生成章节\n2. 或手动在大纲中添加以下标记：\n   开始标记：@@@第1章@@@\n   章节标题：你的章节标题\n   ...章节内容...\n   结束标记：@@@第1章结束@@@\n\n【其他选项】：\n- 在"章节细纲"页面点击"手动添加章节"按钮\n- 或直接在大纲中选择文本，右键复制粘贴到细纲编辑框');
             return;
         }
         
@@ -1558,6 +1715,95 @@ const UIController = {
     },
 
     parseChaptersWithStrongPattern(outlineText) {
+        const chapters = [];
+        
+        chapters.push(...this.parseChaptersWithAtMarkPattern(outlineText));
+        
+        if (chapters.length === 0) {
+            chapters.push(...this.parseChaptersWithOldStrongPattern(outlineText));
+        }
+        
+        return chapters;
+    },
+
+    parseChaptersWithAtMarkPattern(outlineText) {
+        const chapters = [];
+        
+        const startPattern = /@@@第(\d+)章@@@/g;
+        const endPattern = /@@@第(\d+)章结束@@@/g;
+        
+        const startMatches = [];
+        const endMatches = [];
+        
+        let match;
+        while ((match = startPattern.exec(outlineText)) !== null) {
+            startMatches.push({
+                chapterNumber: parseInt(match[1]),
+                index: match.index,
+                fullMatch: match[0]
+            });
+        }
+        
+        while ((match = endPattern.exec(outlineText)) !== null) {
+            endMatches.push({
+                chapterNumber: parseInt(match[1]),
+                index: match.index
+            });
+        }
+        
+        startMatches.forEach((startMatch) => {
+            const chapterNumber = startMatch.chapterNumber;
+            
+            const existingChapter = chapters.find(c => c.chapterNumber === chapterNumber);
+            if (existingChapter) return;
+            
+            const startIndex = startMatch.index + startMatch.fullMatch.length;
+            
+            let endIndex = outlineText.length;
+            const correspondingEnd = endMatches.find(e => e.chapterNumber === chapterNumber);
+            if (correspondingEnd && correspondingEnd.index > startIndex) {
+                endIndex = correspondingEnd.index;
+            } else {
+                const nextStart = startMatches.find(s => s.chapterNumber > chapterNumber && s.index > startIndex);
+                if (nextStart) {
+                    endIndex = nextStart.index;
+                }
+            }
+            
+            let chapterContent = outlineText.substring(startIndex, endIndex).trim();
+            
+            let chapterTitle = `第${chapterNumber}章`;
+            
+            const titleMatch = chapterContent.match(/章节标题[：:：]\s*([^\n]+)/i);
+            if (titleMatch) {
+                chapterTitle = titleMatch[1].trim();
+            } else {
+                const firstLineMatch = chapterContent.match(/^([^\n]{2,50})/m);
+                if (firstLineMatch) {
+                    const firstLine = firstLineMatch[1].trim();
+                    if (!firstLine.includes('主要情节') && !firstLine.includes('关键转折') && !firstLine.includes('涉及人物')) {
+                        chapterTitle = firstLine;
+                    }
+                }
+            }
+            
+            chapters.push({
+                id: generateId(),
+                chapterNumber: chapterNumber,
+                chapterTitle: chapterTitle,
+                summary: chapterContent,
+                content: '',
+                generated: false,
+                fromAtMarkPattern: true
+            });
+        });
+        
+        chapters.sort((a, b) => a.chapterNumber - b.chapterNumber);
+        
+        return chapters;
+    },
+
+    parseChaptersWithOldStrongPattern(outlineText) {
         const chapters = [];
         
         const strongPattern = /【章节\s*(\d+)\s*】\s*章节标题[：:：]\s*([^\n]+)/g;
