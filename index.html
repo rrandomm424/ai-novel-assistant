@@ -38,6 +38,7 @@
                     <div class="tabs">
                         <button class="tab active" data-tab="conversation">对话创作</button>
                         <button class="tab" data-tab="outline">小说大纲</button>
+                        <button class="tab" data-tab="chapter-outlines">章节细纲</button>
                         <button class="tab" data-tab="characters">人物设定</button>
                         <button class="tab" data-tab="editor">文本编辑</button>
                     </div>
@@ -74,14 +75,17 @@
                             <button id="clear-outline-btn" class="btn btn-danger">🗑️ 清空大纲</button>
                         </div>
                         <div id="outline-content"></div>
-                        
-                        <div class="chapter-outline-section">
-                            <div class="section-header">
-                                <h3>章节细纲</h3>
-                                <button id="parse-chapters-btn" class="btn btn-secondary">📋 从大纲解析章节</button>
-                            </div>
-                            <div id="chapter-outlines-list"></div>
+                    </div>
+                </div>
+
+                <!-- 章节细纲面板 -->
+                <div id="chapter-outlines-panel" class="panel">
+                    <div class="chapter-outlines-container">
+                        <div class="chapter-outlines-actions">
+                            <button id="parse-chapters-btn" class="btn btn-primary">📋 从大纲解析章节</button>
+                            <button id="generate-all-chapter-outlines-btn" class="btn btn-secondary">✨ 批量生成细纲</button>
                         </div>
+                        <div id="chapter-outlines-list"></div>
                     </div>
                 </div>
 
