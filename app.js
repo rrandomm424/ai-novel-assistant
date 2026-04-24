@@ -485,7 +485,7 @@ X是章节的数字编号（如1、2、3...）
 当前章节信息：
 - 章节序号：${chapterInfo.chapterNumber || '待定'}
 - 章节标题：${chapterInfo.chapterTitle || '待定'}
-- 章节大纲摘要：${chapterInfo.chapterSummary || '请根据整体大纲确定'}
+- 章节大纲摘要：${chapterInfo.summary || chapterInfo.chapterSummary || '请根据整体大纲确定'}
 
 整体小说大纲：
 ${novel.outline || '暂无'}`;
@@ -1966,29 +1966,37 @@ const UIController = {
             return;
         }
         
-        this.elements.chapterOutlinesList.innerHTML = chapterOutlines.map(chapter => `
-            <div class="chapter-outline-card ${chapter.content ? 'has-outline' : ''}" data-id="${chapter.id}">
+        this.elements.chapterOutlinesList.innerHTML = chapterOutlines.map(chapter => {
+            const hasContent = chapter.content && chapter.content.trim() !== '';
+            const hasSummary = chapter.summary && chapter.summary.trim() !== '';
+            const previewContent = hasContent ? chapter.content : (hasSummary ? chapter.summary : '');
+            const statusText = hasContent ? '已有细纲' : (hasSummary ? '已解析大纲' : '待生成');
+            const statusClass = hasContent ? 'completed' : (hasSummary ? 'parsed' : 'pending');
+            
+            return `
+            <div class="chapter-outline-card ${hasContent ? 'has-outline' : ''}" data-id="${chapter.id}">
                 <div class="chapter-outline-header">
                     <span class="chapter-outline-number">第${chapter.chapterNumber}章</span>
                     <span class="chapter-outline-title">${this.escapeHtml(chapter.chapterTitle)}</span>
-                    <span class="chapter-outline-status ${chapter.content ? 'completed' : 'pending'}">
-                        ${chapter.content ? '已有细纲' : '待生成'}
+                    <span class="chapter-outline-status ${statusClass}">
+                        ${statusText}
                     </span>
                 </div>
-                ${chapter.content ? `
-                    <div class="chapter-outline-preview">${this.escapeHtml(chapter.content.substring(0, 200))}${chapter.content.length > 200 ? '...' : ''}</div>
+                ${previewContent ? `
+                    <div class="chapter-outline-preview">${this.escapeHtml(previewContent.substring(0, 200))}${previewContent.length > 200 ? '...' : ''}</div>
                 ` : ''}
                 <div class="chapter-outline-actions">
                     <button class="btn-sm generate-chapter-outline-btn" data-id="${chapter.id}">
-                        ${chapter.content ? '✨ 重新生成细纲' : '✨ 生成细纲'}
+                        ${hasContent ? '✨ 重新生成细纲' : '✨ 生成细纲'}
                     </button>
-                    ${chapter.content ? `
+                    ${hasContent || hasSummary ? `
                         <button class="btn-sm view-chapter-outline-btn" data-id="${chapter.id}">👁️ 查看/编辑</button>
                     ` : ''}
                     <button class="btn-sm delete-chapter-outline-btn" data-id="${chapter.id}" style="color: var(--danger-color);">删除</button>
                 </div>
             </div>
-        `).join('');
+            `;
+        }).join('');
         
         this.elements.chapterOutlinesList.querySelectorAll('.generate-chapter-outline-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
@@ -2113,7 +2121,7 @@ const UIController = {
         this.editingChapterOutlineId = chapterId;
         
         this.elements.chapterOutlineTitle.textContent = `第${chapter.chapterNumber}章 - ${chapter.chapterTitle}`;
-        this.elements.chapterOutlineContent.value = chapter.content || '';
+        this.elements.chapterOutlineContent.value = chapter.content || chapter.summary || '';
         
         this.openModal(this.elements.viewChapterOutlineModal);
     },
@@ -2141,7 +2149,7 @@ const UIController = {
         const chapter = novel.chapterOutlines.find(c => c.id === this.editingChapterOutlineId);
         if (!chapter) return;
         
-        if (!chapter.content) {
+        if (!chapter.content && !chapter.summary) {
             alert('该章节还没有细纲，请先生成细纲');
             return;
         }
@@ -2158,7 +2166,9 @@ const UIController = {
         const novel = NovelManager.getCurrentNovel();
         if (!novel) return;
         
-        const chapterOutlines = (novel.chapterOutlines || []).filter(c => c.content && c.content.trim() !== '');
+        const chapterOutlines = (novel.chapterOutlines || []).filter(c => 
+            (c.content && c.content.trim() !== '') || (c.summary && c.summary.trim() !== '')
+        );
         
         if (chapterOutlines.length === 0) {
             alert('没有可用的细纲，请先生成细纲');
