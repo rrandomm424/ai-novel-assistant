@@ -705,6 +705,31 @@ body {
     font-size: 14px;
 }
 
+/* 快速选择选项 */
+.quick-options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.quick-option {
+    background-color: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 4px 10px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: var(--transition);
+    color: var(--text-muted);
+}
+
+.quick-option:hover {
+    border-color: var(--primary-color);
+    color: var(--text-color);
+    background-color: var(--sidebar-hover);
+}
+
 /* 自定义字段 */
 .custom-field {
     display: flex;
@@ -712,8 +737,23 @@ body {
     margin-bottom: 12px;
 }
 
+.custom-field input {
+    padding: 10px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background-color: var(--input-bg);
+    color: var(--text-color);
+    font-size: 14px;
+    transition: var(--transition);
+}
+
+.custom-field input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+}
+
 .custom-field input:first-child {
-    width: 120px;
+    width: 140px;
     flex-shrink: 0;
 }
 
@@ -723,11 +763,19 @@ body {
 
 .remove-field-btn {
     background: none;
-    border: none;
-    color: var(--danger-color);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
     cursor: pointer;
     font-size: 18px;
-    padding: 0 8px;
+    padding: 0 12px;
+    border-radius: var(--radius-md);
+    transition: var(--transition);
+}
+
+.remove-field-btn:hover {
+    background-color: var(--danger-color);
+    border-color: var(--danger-color);
+    color: white;
 }
 
 /* 滚动条样式 */
