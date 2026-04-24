@@ -83,6 +83,8 @@
                     <div class="chapter-outlines-container">
                         <div class="chapter-outlines-actions">
                             <button id="parse-chapters-btn" class="btn btn-primary">📋 从大纲解析章节</button>
+                            <button id="manual-add-chapter-btn" class="btn btn-secondary">➕ 手动添加章节</button>
+                            <button id="view-outline-for-manual-btn" class="btn btn-secondary">📖 查看大纲内容</button>
                             <button id="generate-all-chapter-outlines-btn" class="btn btn-secondary">✨ 批量生成细纲</button>
                         </div>
                         <div id="chapter-outlines-list"></div>
@@ -435,6 +437,67 @@
             <div class="modal-footer">
                 <button class="btn btn-secondary modal-cancel">取消</button>
                 <button id="confirm-generate-chapter-content-btn" class="btn btn-primary">开始生成</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 手动添加章节模态框 -->
+    <div id="manual-add-chapter-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>手动添加章节</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="manual-chapter-number">章节序号：</label>
+                    <input type="number" id="manual-chapter-number" min="1" placeholder="例如：1">
+                </div>
+                <div class="form-group">
+                    <label for="manual-chapter-title">章节标题：</label>
+                    <input type="text" id="manual-chapter-title" placeholder="例如：初入异世">
+                </div>
+                <div class="form-group">
+                    <label>大纲中的章节内容（可从大纲中复制粘贴）：</label>
+                    <textarea id="manual-chapter-summary" placeholder="将大纲中该章节的详细内容..."></textarea>
+                </div>
+                <div class="form-group" style="margin-bottom: 0; padding: 12px; background-color: var(--input-bg); border-radius: var(--radius-md);">
+                    <label style="font-weight: 500; margin-bottom: 8px; display: block;">💡 提示</label>
+                    <p style="font-size: 13px; color: var(--text-muted); line-height: 1.6; margin: 0;">
+                        1. 先在"小说大纲"标签页中查看大纲内容<br>
+                        2. 选中大纲中的一章内容，Ctrl+C 复制<br>
+                        3. 在这里 Ctrl+V 粘贴到上面的文本框中<br>
+                        4. 点击"确认添加"即可
+                    </p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="confirm-manual-add-chapter-btn" class="btn btn-primary">确认添加</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 查看大纲内容模态框（用于手动复制） -->
+    <div id="view-outline-for-manual-modal" class="modal hidden">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h2>大纲内容（可复制）</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group" style="margin-bottom: 12px;">
+                    <p style="font-size: 13px; color: var(--text-muted); margin: 0;">
+                    💡 使用方法：选中下方内容 → Ctrl+C 复制 → 返回"手动添加章节" → Ctrl+V 粘贴
+                    </p>
+                </div>
+                <div class="form-group">
+                    <textarea id="outline-for-manual-copy" readonly style="min-height: 400px; font-family: monospace; font-size: 13px;"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="copy-all-outline-btn" class="btn btn-secondary">📋 全选并复制</button>
+                <button class="btn btn-secondary modal-cancel">关闭</button>
             </div>
         </div>
     </div>
