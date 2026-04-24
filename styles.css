@@ -966,26 +966,24 @@ body {
     margin-right: 8px;
 }
 
-/* 章节细纲区域 */
-.chapter-outline-section {
-    margin-top: 24px;
-    border-top: 1px solid var(--border-color);
-    padding-top: 24px;
-}
-
-.section-header {
+/* 章节细纲面板 */
+.chapter-outlines-container {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 16px;
+    flex-direction: column;
+    height: 100%;
+    padding: 24px;
 }
 
-.section-header h3 {
-    font-size: 16px;
-    font-weight: 600;
+.chapter-outlines-actions {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
 }
 
 #chapter-outlines-list {
+    flex: 1;
+    overflow-y: auto;
     display: flex;
     flex-direction: column;
     gap: 12px;

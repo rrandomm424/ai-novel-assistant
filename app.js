@@ -388,14 +388,45 @@ const PromptTemplates = {
 
         context += `
 
-请生成一个详细的大纲，包括：
-1. 故事背景设定
-2. 主要人物简介（如果已有，请基于已有设定进行补充和完善）
-3. 故事主线发展脉络
-4. 分章节大纲（每章包含：章节标题、主要情节、关键转折、涉及的主要人物）
-5. 结局走向
+请生成一个详细的大纲，包括以下5个部分：
 
-请用清晰的层次结构输出，使用Markdown格式。`;
+---
+## 第一部分：故事背景设定
+描述故事发生的时代、地点、世界观设定等。
+
+## 第二部分：主要人物简介
+列出所有主要人物，包括姓名、性格、背景等。
+
+## 第三部分：故事主线发展脉络
+用简短的几句话描述整个故事的起承转合。
+
+## 第四部分：分章节大纲
+**重要要求：每章必须使用以下精确格式，以"【章节X】"开头：**
+
+【章节1】章节标题：这里写第一章的标题
+主要情节：这里写本章的主要情节
+关键转折：这里写本章的关键转折
+涉及人物：列出本章涉及的主要人物
+
+【章节2】章节标题：这里写第二章的标题
+主要情节：...
+关键转折：...
+涉及人物：...
+
+...以此类推，直到第${chapterCount}章
+
+## 第五部分：结局走向
+描述故事的最终结局。
+---
+
+**非常重要的格式要求**：
+1. 分章节大纲部分**必须**从"## 第四部分：分章节大纲"开始
+2. 每个章节**必须**以"【章节X】"开头（X是数字）
+3. 每个章节标题行**必须**以"章节标题："开头
+4. 不要使用"第X章"、"1."、"一、"等其他格式
+5. 每个章节内容要完整，包括主要情节、关键转折、涉及人物
+
+只有严格按照这个格式输出，后续才能正确解析出章节信息。`;
 
         return context;
     },
@@ -718,6 +749,7 @@ const UIController = {
             
             // 细纲相关
             parseChaptersBtn: document.getElementById('parse-chapters-btn'),
+            generateAllChapterOutlinesBtn: document.getElementById('generate-all-chapter-outlines-btn'),
             chapterOutlinesList: document.getElementById('chapter-outlines-list'),
             generateChapterOutlineModal: document.getElementById('generate-chapter-outline-modal'),
             chapterOutlineSelect: document.getElementById('chapter-outline-select'),
@@ -827,6 +859,9 @@ const UIController = {
         
         // 细纲相关事件
         this.elements.parseChaptersBtn.addEventListener('click', () => this.parseChaptersFromOutline());
+        if (this.elements.generateAllChapterOutlinesBtn) {
+            this.elements.generateAllChapterOutlinesBtn.addEventListener('click', () => this.generateAllChapterOutlines());
+        }
         this.elements.confirmGenerateChapterOutlineBtn.addEventListener('click', () => this.generateChapterOutline());
         this.elements.saveChapterOutlineBtn.addEventListener('click', () => this.saveCurrentChapterOutline());
         this.elements.generateContentFromOutlineBtn.addEventListener('click', () => this.openGenerateContentFromOutline());
@@ -1486,36 +1521,14 @@ const UIController = {
         const outlineText = novel.outline;
         const chapters = [];
         
-        const chapterPatterns = [
-            /第\s*(\d+)\s*[章节篇][：:：]?\s*([^\n]+)/g,
-            /(\d+)[、.．]\s*([^\n]{5,})/g,
-            /章节?\s*(\d+)[：:：]?\s*([^\n]+)/g
-        ];
-        
-        chapterPatterns.forEach(pattern => {
-            let match;
-            while ((match = pattern.exec(outlineText)) !== null) {
-                const chapterNumber = parseInt(match[1]);
-                const chapterTitle = match[2].trim();
-                
-                if (chapterNumber > 0 && chapterTitle.length > 2) {
-                    const existingChapter = chapters.find(c => c.chapterNumber === chapterNumber);
-                    if (!existingChapter) {
-                        chapters.push({
-                            id: generateId(),
-                            chapterNumber: chapterNumber,
-                            chapterTitle: chapterTitle,
-                            summary: '',
-                            content: '',
-                            generated: false
-                        });
-                    }
-                }
-            }
-        });
+        chapters.push(...this.parseChaptersWithStrongPattern(outlineText));
         
         if (chapters.length === 0) {
-            alert('未能从大纲中解析出章节。请确保大纲中包含"第X章"或"1. 章节标题"格式的章节列表。');
+            chapters.push(...this.parseChaptersWithLegacyPattern(outlineText));
+        }
+        
+        if (chapters.length === 0) {
+            alert('未能从大纲中解析出章节。\n\n建议：\n1. 使用"自动生成大纲"功能，它会按照标准格式生成章节\n2. 或确保大纲中包含"【章节X】章节标题：..."格式的章节列表');
             return;
         }
         
@@ -1542,6 +1555,153 @@ const UIController = {
         NovelManager.save();
         this.renderChapterOutlines();
         alert(`成功解析到 ${chapters.length} 个章节！`);
+    },
+
+    parseChaptersWithStrongPattern(outlineText) {
+        const chapters = [];
+        
+        const strongPattern = /【章节\s*(\d+)\s*】\s*章节标题[：:：]\s*([^\n]+)/g;
+        let match;
+        
+        while ((match = strongPattern.exec(outlineText)) !== null) {
+            const chapterNumber = parseInt(match[1]);
+            let chapterTitle = match[2].trim();
+            
+            chapterTitle = chapterTitle.replace(/^(章节标题[：:：]?\s*)+/i, '').trim();
+            chapterTitle = chapterTitle.replace(/^[：:：]+\s*/, '').trim();
+            
+            if (chapterNumber > 0 && chapterTitle.length > 0) {
+                const existingChapter = chapters.find(c => c.chapterNumber === chapterNumber);
+                if (!existingChapter) {
+                    const chapterSummary = this.extractChapterSummary(outlineText, match.index, chapterNumber);
+                    
+                    chapters.push({
+                        id: generateId(),
+                        chapterNumber: chapterNumber,
+                        chapterTitle: chapterTitle,
+                        summary: chapterSummary,
+                        content: '',
+                        generated: false
+                    });
+                }
+            }
+        }
+        
+        return chapters;
+    },
+
+    parseChaptersWithLegacyPattern(outlineText) {
+        const chapters = [];
+        const foundNumbers = new Set();
+        
+        const legacyPatterns = [
+            {
+                pattern: /第\s*(\d+)\s*[章节篇]\s*[：:：]?\s*([^\n]{3,})/g,
+                validate: (match, fullText, index) => {
+                    const beforeText = fullText.substring(Math.max(0, index - 50), index);
+                    if (beforeText.includes('章节标题') || beforeText.includes('章节：')) {
+                        return false;
+                    }
+                    if (match[2].includes('主要情节') || match[2].includes('关键转折')) {
+                        return false;
+                    }
+                    return true;
+                }
+            },
+            {
+                pattern: /^(\d+)[、.．\s]+([^\n]{5,})/gm,
+                validate: (match, fullText, index) => {
+                    const chapterNum = parseInt(match[1]);
+                    if (chapterNum > 500) return false;
+                    
+                    const beforeText = fullText.substring(Math.max(0, index - 100), index);
+                    const lineStartMatch = fullText.substring(Math.max(0, index - 10), index);
+                    
+                    if (beforeText.includes('主要人物') || beforeText.includes('人物介绍')) {
+                        return false;
+                    }
+                    
+                    if (!/^[\s\n]*$/.test(lineStartMatch) && index > 0) {
+                        const prevChar = fullText[index - 1];
+                        if (prevChar !== '\n' && prevChar !== ' ') {
+                            return false;
+                        }
+                    }
+                    
+                    return true;
+                }
+            }
+        ];
+        
+        legacyPatterns.forEach(({ pattern, validate }) => {
+            let match;
+            const globalPattern = new RegExp(pattern.source, pattern.flags);
+            
+            while ((match = globalPattern.exec(outlineText)) !== null) {
+                const chapterNumber = parseInt(match[1]);
+                let chapterTitle = match[2].trim();
+                
+                if (foundNumbers.has(chapterNumber)) continue;
+                
+                if (!validate(match, outlineText, match.index)) continue;
+                
+                chapterTitle = chapterTitle.replace(/^[：:：\s]+/, '');
+                chapterTitle = chapterTitle.replace(/^章节?\s*标题?[：:：]?\s*/i, '');
+                chapterTitle = chapterTitle.split(/[：:：]/)[0].trim();
+                
+                if (chapterTitle.includes('主要情节') || 
+                    chapterTitle.includes('关键转折') ||
+                    chapterTitle.includes('涉及人物') ||
+                    chapterTitle.length < 2) {
+                    continue;
+                }
+                
+                if (chapterNumber > 0 && chapterTitle.length > 1) {
+                    foundNumbers.add(chapterNumber);
+                    chapters.push({
+                        id: generateId(),
+                        chapterNumber: chapterNumber,
+                        chapterTitle: chapterTitle,
+                        summary: '',
+                        content: '',
+                        generated: false
+                    });
+                }
+            }
+        });
+        
+        chapters.sort((a, b) => a.chapterNumber - b.chapterNumber);
+        
+        if (chapters.length > 0) {
+            const expectedSequence = Array.from({ length: chapters.length }, (_, i) => i + 1);
+            const actualSequence = chapters.map(c => c.chapterNumber);
+            
+            const isSequential = expectedSequence.every((val, idx) => val === actualSequence[idx]);
+            
+            if (!isSequential) {
+                console.log('警告：解析的章节不是连续序列', actualSequence);
+            }
+        }
+        
+        return chapters;
+    },
+
+    extractChapterSummary(outlineText, matchStartIndex, chapterNumber) {
+        const nextChapterPattern = new RegExp(`【章节\\s*\\d+\\s*】`);
+        const nextMatch = outlineText.substring(matchStartIndex).match(nextChapterPattern);
+        
+        let endIndex = outlineText.length;
+        if (nextMatch && nextMatch.index > 0) {
+            endIndex = matchStartIndex + nextMatch.index;
+        }
+        
+        const chapterText = outlineText.substring(matchStartIndex, endIndex);
+        
+        let summary = chapterText
+            .replace(/【章节\s*\d+\s*】\s*章节标题[：:：]\s*[^\n]+\n?/, '')
+            .trim();
+        
+        return summary.substring(0, 500);
     },
 
     renderChapterOutlines() {
