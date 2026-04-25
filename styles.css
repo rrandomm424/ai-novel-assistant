@@ -2068,3 +2068,545 @@ body {
         grid-template-rows: 200px 1fr;
     }
 }
+
+/* ==========================================
+   灵感库面板样式
+   ========================================== */
+.inspiration-container {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 16px;
+}
+
+.inspiration-actions {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 16px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.inspiration-grid {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+}
+
+.inspiration-list-wrapper {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    overflow: hidden;
+}
+
+.inspiration-list-wrapper h3 {
+    margin: 0 0 12px 0;
+    font-size: 14px;
+    color: var(--text-color);
+    flex-shrink: 0;
+}
+
+.inspiration-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+}
+
+.inspiration-item {
+    padding: 12px;
+    background-color: var(--sidebar-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.inspiration-item:hover {
+    border-color: var(--primary-color);
+    background-color: rgba(16, 163, 127, 0.05);
+}
+
+.inspiration-item.active {
+    border-color: var(--primary-color);
+    background-color: rgba(16, 163, 127, 0.1);
+}
+
+.inspiration-item-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.inspiration-item-icon {
+    font-size: 14px;
+}
+
+.inspiration-item-type {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 12px;
+    background-color: rgba(16, 163, 127, 0.15);
+    color: var(--primary-color);
+}
+
+.inspiration-item-title {
+    font-weight: 500;
+    font-size: 14px;
+    margin-bottom: 4px;
+    color: var(--text-color);
+}
+
+.inspiration-item-preview {
+    font-size: 12px;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.5;
+}
+
+.inspiration-item-images {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-color);
+}
+
+.inspiration-item-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.inspiration-tag {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 10px;
+    background-color: var(--border-color);
+    color: var(--text-muted);
+}
+
+.inspiration-tag-more {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 10px;
+    background-color: rgba(16, 163, 127, 0.1);
+    color: var(--primary-color);
+}
+
+.inspiration-details-wrapper {
+    display: flex;
+    flex-direction: column;
+    background-color: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+}
+
+.inspiration-details {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow-y: auto;
+    padding: 16px;
+}
+
+.inspiration-details.hidden {
+    display: none;
+}
+
+.no-inspiration-selected {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 100%;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.no-inspiration-selected p {
+    margin: 0;
+}
+
+.no-inspiration-selected .hint {
+    font-size: 12px;
+    margin-top: 8px;
+}
+
+.inspiration-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border-color);
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.inspiration-header .inspiration-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.inspiration-type-badge {
+    font-size: 12px;
+    padding: 4px 12px;
+    border-radius: 16px;
+    background-color: rgba(16, 163, 127, 0.15);
+    color: var(--primary-color);
+    margin-right: auto;
+}
+
+.inspiration-header .inspiration-actions {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 0;
+}
+
+.inspiration-section {
+    margin-bottom: 20px;
+}
+
+.inspiration-section:last-child {
+    margin-bottom: 0;
+}
+
+.inspiration-section-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--primary-color);
+    margin-bottom: 12px;
+}
+
+.inspiration-content {
+    font-size: 14px;
+    line-height: 1.8;
+    padding: 12px;
+    background-color: var(--sidebar-bg);
+    border-radius: var(--radius-sm);
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.inspiration-images {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+}
+
+.inspiration-image-item {
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+}
+
+.inspiration-image-item img {
+    width: 100%;
+    height: 150px;
+    object-fit: cover;
+    display: block;
+}
+
+.inspiration-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.inspiration-tags .inspiration-tag {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background-color: rgba(16, 163, 127, 0.1);
+    color: var(--primary-color);
+    border: 1px solid rgba(16, 163, 127, 0.2);
+}
+
+.inspiration-created-at {
+    font-size: 13px;
+    color: var(--text-muted);
+    padding: 12px;
+    background-color: var(--sidebar-bg);
+    border-radius: var(--radius-sm);
+}
+
+/* 临时图片预览 */
+.temp-image-item {
+    position: relative;
+    display: inline-block;
+    margin-right: 12px;
+    margin-bottom: 12px;
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    border: 1px solid var(--border-color);
+}
+
+.temp-image-item img {
+    width: 100px;
+    height: 100px;
+    object-fit: cover;
+    display: block;
+}
+
+.remove-image-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background-color: var(--danger-color);
+    color: white;
+    border: none;
+    cursor: pointer;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: var(--transition);
+}
+
+.remove-image-btn:hover {
+    background-color: #b91c1c;
+}
+
+.selected-images-preview {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+}
+
+/* 选择灵感列表样式 */
+.select-inspiration-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+    padding: 4px;
+}
+
+.select-inspiration-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    background-color: var(--sidebar-bg);
+    border: 2px solid var(--border-color);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.select-inspiration-item:hover {
+    border-color: rgba(16, 163, 127, 0.4);
+}
+
+.select-inspiration-item.selected {
+    border-color: var(--primary-color);
+    background-color: rgba(16, 163, 127, 0.05);
+}
+
+.select-inspiration-checkbox {
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+.select-inspiration-checkbox input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    cursor: pointer;
+    accent-color: var(--primary-color);
+}
+
+.select-inspiration-content {
+    flex: 1;
+    min-width: 0;
+}
+
+.select-inspiration-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+    flex-wrap: wrap;
+}
+
+.select-inspiration-icon {
+    font-size: 14px;
+}
+
+.select-inspiration-title {
+    font-weight: 500;
+    font-size: 14px;
+    color: var(--text-color);
+}
+
+.select-inspiration-type {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 12px;
+    background-color: rgba(16, 163, 127, 0.15);
+    color: var(--primary-color);
+}
+
+.select-inspiration-preview {
+    font-size: 12px;
+    color: var(--text-muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.5;
+}
+
+.select-inspiration-meta {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 4px;
+}
+
+/* 已选择的灵感显示 */
+.selected-inspirations-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.selected-inspiration-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background-color: rgba(16, 163, 127, 0.05);
+    border: 1px solid rgba(16, 163, 127, 0.2);
+    border-radius: var(--radius-sm);
+}
+
+.selected-inspiration-icon {
+    font-size: 14px;
+    margin-right: 8px;
+}
+
+.selected-inspiration-title {
+    font-size: 13px;
+    color: var(--text-color);
+}
+
+.remove-selected-inspiration {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background-color: transparent;
+    color: var(--text-muted);
+    border: none;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: var(--transition);
+    padding: 0;
+}
+
+.remove-selected-inspiration:hover {
+    background-color: var(--danger-color);
+    color: white;
+}
+
+/* 已选择灵感预览 */
+.selected-inspirations-preview {
+    background-color: rgba(16, 163, 127, 0.05);
+    border: 1px solid rgba(16, 163, 127, 0.2);
+    border-radius: var(--radius-md);
+    padding: 12px;
+}
+
+.selected-inspirations-preview.hidden {
+    display: none;
+}
+
+.selected-inspirations-preview-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.selected-inspirations-preview-header span {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--primary-color);
+}
+
+.selected-inspirations-preview-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.selected-inspiration-preview-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    background-color: var(--input-bg);
+    border-radius: 12px;
+    font-size: 12px;
+}
+
+.selected-inspiration-preview-icon {
+    font-size: 12px;
+}
+
+.selected-inspiration-preview-title {
+    color: var(--text-color);
+}
+
+/* 响应式布局 */
+@media (max-width: 900px) {
+    .inspiration-grid {
+        grid-template-columns: 1fr;
+        grid-template-rows: 200px 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .inspiration-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .inspiration-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    
+    .inspiration-type-badge {
+        margin-right: 0;
+        align-self: flex-start;
+    }
+    
+    .select-inspiration-item {
+        flex-direction: row;
+        align-items: flex-start;
+    }
+}
