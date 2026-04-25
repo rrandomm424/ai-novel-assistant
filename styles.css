@@ -569,12 +569,13 @@ body {
 }
 
 .view-mode-btn {
-    background: none;
+    background-color: var(--input-bg);
     border: none;
-    color: var(--text-muted);
+    color: var(--text-color);
     padding: 8px 16px;
     cursor: pointer;
     font-size: 14px;
+    font-weight: 500;
     transition: var(--transition);
     border-right: 1px solid var(--border-color);
 }
@@ -584,8 +585,7 @@ body {
 }
 
 .view-mode-btn:hover {
-    background-color: var(--input-bg);
-    color: var(--text-color);
+    background-color: var(--sidebar-hover);
 }
 
 .view-mode-btn.active {

@@ -696,6 +696,7 @@ const UIController = {
             
             // 大纲面板
             outlineContent: document.getElementById('outline-content'),
+            outlineMarkdownPreview: document.getElementById('outline-markdown-preview'),
             generateOutlineBtn: document.getElementById('generate-outline-btn'),
             importOutlineBtn: document.getElementById('import-outline-btn'),
             clearOutlineBtn: document.getElementById('clear-outline-btn'),
@@ -855,7 +856,11 @@ const UIController = {
         
         // 视图模式切换事件
         this.elements.viewModeBtns.forEach(btn => {
-            btn.addEventListener('click', () => this.switchViewMode(btn.dataset.mode));
+            btn.addEventListener('click', () => {
+                const mode = btn.dataset.mode;
+                const target = btn.dataset.target || 'editor';
+                this.switchViewMode(mode, target);
+            });
         });
         
         // 导出按钮事件
@@ -2542,7 +2547,24 @@ const UIController = {
         const novel = NovelManager.getCurrentNovel();
         if (!novel) return;
         
-        this.elements.editorContent.innerHTML = novel.fullText || '';
+        // 将纯文本转换为HTML显示（换行转<br>）
+        if (novel.fullText) {
+            // 检查是否是HTML格式（包含<br>标签）
+            if (novel.fullText.includes('<br') || novel.fullText.includes('<div')) {
+                // 旧格式，先转换为纯文本
+                const plainText = this.htmlToPlainText(novel.fullText);
+                // 保存为纯文本格式（转换为新格式）
+                novel.fullText = plainText;
+                NovelManager.save();
+                // 再转换为HTML显示
+                this.elements.editorContent.innerHTML = this.escapeHtml(plainText).replace(/\n/g, '<br>');
+            } else {
+                // 新格式，纯文本，直接转换为HTML
+                this.elements.editorContent.innerHTML = this.escapeHtml(novel.fullText).replace(/\n/g, '<br>');
+            }
+        } else {
+            this.elements.editorContent.innerHTML = '';
+        }
         
         // 重置视图模式
         this.switchViewMode('edit');
@@ -2806,48 +2828,81 @@ const UIController = {
     // 视图模式切换
     // ==========================================
     
-    switchViewMode(mode) {
+    switchViewMode(mode, target = 'editor') {
         const novel = NovelManager.getCurrentNovel();
         if (!novel) return;
         
-        // 更新按钮状态
+        // 更新按钮状态（只更新当前目标的按钮）
         this.elements.viewModeBtns.forEach(btn => {
-            btn.classList.remove('active');
-            if (btn.dataset.mode === mode) {
-                btn.classList.add('active');
+            if (btn.dataset.target === target) {
+                btn.classList.remove('active');
+                if (btn.dataset.mode === mode) {
+                    btn.classList.add('active');
+                }
             }
         });
         
-        // 隐藏所有视图
-        this.elements.editorContent.classList.add('hidden');
-        this.elements.markdownPreview.classList.add('hidden');
-        this.elements.plainTextView.classList.add('hidden');
-        
-        // 获取当前编辑器的纯文本内容
-        const currentHtml = this.elements.editorContent.innerHTML;
-        const plainText = this.htmlToPlainText(currentHtml);
-        
-        switch (mode) {
-            case 'edit':
-                // 编辑模式
-                this.elements.editorContent.classList.remove('hidden');
-                break;
-                
-            case 'markdown':
-                // Markdown预览模式
-                this.elements.markdownPreview.classList.remove('hidden');
-                // 将内容转换为Markdown HTML
-                const markdownHtml = this.markdownToHtml(plainText);
-                this.elements.markdownPreview.innerHTML = markdownHtml;
-                break;
-                
-            case 'plain':
-                // 纯净文本模式
-                this.elements.plainTextView.classList.remove('hidden');
-                // 将Markdown转换为纯净文本
-                const pureText = this.markdownToPlainText(plainText);
-                this.elements.plainTextView.textContent = pureText;
-                break;
+        if (target === 'outline') {
+            // 大纲页面的视图切换
+            this.elements.outlineContent.classList.add('hidden');
+            this.elements.outlineMarkdownPreview.classList.add('hidden');
+            
+            // 获取大纲内容
+            let outlineText = '';
+            // 检查outlineContent是否包含textarea
+            const textarea = this.elements.outlineContent.querySelector('textarea');
+            if (textarea) {
+                outlineText = textarea.value;
+            } else if (novel.outline) {
+                outlineText = novel.outline;
+            }
+            
+            switch (mode) {
+                case 'edit':
+                    // 编辑模式
+                    this.elements.outlineContent.classList.remove('hidden');
+                    break;
+                    
+                case 'markdown':
+                    // Markdown预览模式
+                    this.elements.outlineMarkdownPreview.classList.remove('hidden');
+                    // 将内容转换为Markdown HTML
+                    const markdownHtml = this.markdownToHtml(outlineText);
+                    this.elements.outlineMarkdownPreview.innerHTML = markdownHtml;
+                    break;
+            }
+        } else {
+            // 编辑器页面的视图切换
+            this.elements.editorContent.classList.add('hidden');
+            this.elements.markdownPreview.classList.add('hidden');
+            this.elements.plainTextView.classList.add('hidden');
+            
+            // 获取当前编辑器的纯文本内容
+            const currentHtml = this.elements.editorContent.innerHTML;
+            const plainText = this.htmlToPlainText(currentHtml);
+            
+            switch (mode) {
+                case 'edit':
+                    // 编辑模式
+                    this.elements.editorContent.classList.remove('hidden');
+                    break;
+                    
+                case 'markdown':
+                    // Markdown预览模式
+                    this.elements.markdownPreview.classList.remove('hidden');
+                    // 将内容转换为Markdown HTML
+                    const markdownHtml = this.markdownToHtml(plainText);
+                    this.elements.markdownPreview.innerHTML = markdownHtml;
+                    break;
+                    
+                case 'plain':
+                    // 纯净文本模式
+                    this.elements.plainTextView.classList.remove('hidden');
+                    // 将Markdown转换为纯净文本
+                    const pureText = this.markdownToPlainText(plainText);
+                    this.elements.plainTextView.textContent = pureText;
+                    break;
+            }
         }
     },
     
@@ -2943,7 +2998,9 @@ const UIController = {
         const novel = NovelManager.getCurrentNovel();
         if (!novel) return;
         
-        novel.fullText = this.elements.editorContent.innerHTML;
+        // 将HTML转换为纯文本保存
+        const html = this.elements.editorContent.innerHTML;
+        novel.fullText = this.htmlToPlainText(html);
         NovelManager.save();
     },
 
