@@ -703,16 +703,25 @@ const InspirationManager = {
         return INSPIRATION_TYPES[type] || { name: '未知类型', icon: '📝' };
     },
     
-    generateInspirationPrompt(selectedInspirations, usageInstruction = '', usageMode = 'auto') {
+    generateInspirationPrompt(selectedInspirations, usages = {}) {
         if (!selectedInspirations || selectedInspirations.length === 0) {
             return '';
         }
         
         let prompt = '\n\n【灵感库参考】\n';
-        prompt += '以下是用户选择的灵感内容，请在创作时参考这些灵感：\n\n';
+        prompt += '以下是用户选择的灵感内容，每个灵感都有独立的使用说明和使用方式：\n\n';
+        
+        const modeInstructions = {
+            auto: '请根据灵感内容，自动判断如何将这些灵感融入到创作中。可以作为参考、风格模仿、或直接引用其中的元素。',
+            reference: '请将这些灵感作为创作的参考材料，在创作时融入相关的元素和风格。',
+            'must-include': '请务必在创作中包含这些灵感的核心内容，确保这些灵感元素在输出中得到体现。',
+            style: '请模仿这些灵感所体现的风格和特点进行创作，保持与灵感相似的语气和表达方式。'
+        };
         
         selectedInspirations.forEach((inspiration, index) => {
             const typeInfo = this.getTypeInfo(inspiration.type);
+            const usage = usages[inspiration.id] || { instruction: '', mode: 'auto' };
+            
             prompt += `--- 灵感 ${index + 1}：${typeInfo.icon} ${inspiration.title} (${typeInfo.name}) ---\n`;
             if (inspiration.content) {
                 prompt += `内容：\n${inspiration.content}\n`;
@@ -723,21 +732,14 @@ const InspirationManager = {
             if (inspiration.images && inspiration.images.length > 0) {
                 prompt += `包含 ${inspiration.images.length} 张相关图片\n`;
             }
+            
+            if (usage.instruction && usage.instruction.trim().length > 0) {
+                prompt += `\n使用说明：${usage.instruction}\n`;
+            }
+            
+            prompt += `使用方式：${modeInstructions[usage.mode] || modeInstructions.auto}\n`;
             prompt += '\n';
         });
-        
-        if (usageInstruction) {
-            prompt += `【使用说明】\n${usageInstruction}\n\n`;
-        }
-        
-        const modeInstructions = {
-            auto: '请根据灵感内容，自动判断如何将这些灵感融入到创作中。可以作为参考、风格模仿、或直接引用其中的元素。',
-            reference: '请将这些灵感作为创作的参考材料，在创作时融入相关的元素和风格。',
-            'must-include': '请务必在创作中包含这些灵感的核心内容，确保这些灵感元素在输出中得到体现。',
-            style: '请模仿这些灵感所体现的风格和特点进行创作，保持与灵感相似的语气和表达方式。'
-        };
-        
-        prompt += `【使用方式】\n${modeInstructions[usageMode] || modeInstructions.auto}\n`;
         
         return prompt;
     }
@@ -1419,8 +1421,8 @@ const UIController = {
             selectInspirationList: document.getElementById('select-inspiration-list'),
             selectedInspirationsContainer: document.getElementById('selected-inspirations-container'),
             selectedInspirationsList: document.getElementById('selected-inspirations-list'),
-            inspirationUsageInstruction: document.getElementById('inspiration-usage-instruction'),
-            inspirationUsageMode: document.getElementById('inspiration-usage-mode'),
+            inspirationTabs: document.getElementById('inspiration-tabs'),
+            inspirationTabContents: document.getElementById('inspiration-tab-contents'),
             confirmSelectInspirationBtn: document.getElementById('confirm-select-inspiration-btn'),
             
             selectInspirationForOutlineBtn: document.getElementById('select-inspiration-for-outline-btn'),
@@ -2169,11 +2171,9 @@ const UIController = {
         let outlinePrompt = PromptTemplates.generateOutline(novelInfo, chapters, novel.characters);
         
         if (this.selectedInspirationsForOutline && this.selectedInspirationsForOutline.length > 0) {
-            const usage = this.selectedInspirationsForOutlineUsage || {};
             const inspirationPrompt = InspirationManager.generateInspirationPrompt(
                 this.selectedInspirationsForOutline,
-                usage.instruction,
-                usage.mode
+                this.selectedInspirationsForOutlineUsages || {}
             );
             outlinePrompt += inspirationPrompt;
         }
@@ -3340,11 +3340,9 @@ const UIController = {
             }
             
             if (this.selectedInspirationsForContent && this.selectedInspirationsForContent.length > 0) {
-                const usage = this.selectedInspirationsForContentUsage || {};
                 const inspirationPrompt = InspirationManager.generateInspirationPrompt(
                     this.selectedInspirationsForContent,
-                    usage.instruction,
-                    usage.mode
+                    this.selectedInspirationsForContentUsages || {}
                 );
                 prompt += inspirationPrompt;
             }
@@ -5444,14 +5442,23 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
         
         if (this.currentInspirationSelectionContext === 'outline') {
             this.tempSelectedInspirations = [...this.selectedInspirationsForOutline];
+            this.tempInspirationUsages = this.selectedInspirationsForOutlineUsages ? {...this.selectedInspirationsForOutlineUsages} : {};
         } else if (this.currentInspirationSelectionContext === 'content') {
             this.tempSelectedInspirations = [...this.selectedInspirationsForContent];
+            this.tempInspirationUsages = this.selectedInspirationsForContentUsages ? {...this.selectedInspirationsForContentUsages} : {};
         } else {
             this.tempSelectedInspirations = [];
+            this.tempInspirationUsages = {};
         }
         
-        this.elements.inspirationUsageInstruction.value = '';
-        this.elements.inspirationUsageMode.value = 'auto';
+        this.tempSelectedInspirations.forEach(inspiration => {
+            if (!this.tempInspirationUsages[inspiration.id]) {
+                this.tempInspirationUsages[inspiration.id] = {
+                    instruction: '',
+                    mode: 'auto'
+                };
+            }
+        });
         
         this.renderSelectInspirationList();
         this.updateSelectedInspirationsDisplay();
@@ -5522,15 +5529,23 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
         if (!this.tempSelectedInspirations) {
             this.tempSelectedInspirations = [];
         }
+        if (!this.tempInspirationUsages) {
+            this.tempInspirationUsages = {};
+        }
         
         const index = this.tempSelectedInspirations.findIndex(i => i.id === inspirationId);
         
         if (index > -1) {
             this.tempSelectedInspirations.splice(index, 1);
+            delete this.tempInspirationUsages[inspirationId];
         } else {
             const inspiration = InspirationManager.getById(inspirationId);
             if (inspiration) {
                 this.tempSelectedInspirations.push(inspiration);
+                this.tempInspirationUsages[inspirationId] = {
+                    instruction: '',
+                    mode: 'auto'
+                };
             }
         }
         
@@ -5564,22 +5579,112 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
                 this.toggleInspirationSelection(inspirationId);
             });
         });
+        
+        this.elements.inspirationTabs.innerHTML = this.tempSelectedInspirations.map((inspiration, index) => {
+            const typeInfo = InspirationManager.getTypeInfo(inspiration.type);
+            return `
+                <button class="inspiration-tab-btn ${index === 0 ? 'active' : ''}" data-id="${inspiration.id}" data-index="${index}">
+                    ${typeInfo.icon} ${this.escapeHtml(inspiration.title)}
+                </button>
+            `;
+        }).join('');
+        
+        this.elements.inspirationTabContents.innerHTML = this.tempSelectedInspirations.map((inspiration, index) => {
+            const typeInfo = InspirationManager.getTypeInfo(inspiration.type);
+            const usage = this.tempInspirationUsages[inspiration.id] || { instruction: '', mode: 'auto' };
+            return `
+                <div class="inspiration-tab-content ${index === 0 ? 'active' : ''}" data-id="${inspiration.id}">
+                    <div class="inspiration-tab-preview">
+                        <div class="inspiration-tab-header">
+                            <span class="inspiration-tab-icon">${typeInfo.icon}</span>
+                            <span class="inspiration-tab-type">${typeInfo.name}</span>
+                            <span class="inspiration-tab-title">${this.escapeHtml(inspiration.title)}</span>
+                        </div>
+                        <div class="inspiration-tab-content-text">
+                            ${inspiration.content ? this.escapeHtml(inspiration.content).replace(/\n/g, '<br>') : '（无文字内容）'}
+                        </div>
+                        ${inspiration.images && inspiration.images.length > 0 ? `<div class="inspiration-tab-meta">📷 包含 ${inspiration.images.length} 张图片</div>` : ''}
+                        ${inspiration.tags && inspiration.tags.length > 0 ? `
+                            <div class="inspiration-tab-tags">
+                                ${inspiration.tags.map(tag => `<span class="inspiration-tab-tag">${this.escapeHtml(tag)}</span>`).join('')}
+                            </div>
+                        ` : ''}
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="usage-instruction-${inspiration.id}">使用说明（可选）：</label>
+                        <textarea 
+                            id="usage-instruction-${inspiration.id}" 
+                            class="inspiration-usage-input"
+                            data-inspiration-id="${inspiration.id}"
+                            placeholder="描述如何使用这个灵感，例如：'将这个佳句融入到主角的对话中' 或 '参考这个世界观设定来描写场景'。"
+                            style="min-height: 80px;"
+                        >${usage.instruction}</textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="usage-mode-${inspiration.id}">使用方式：</label>
+                        <select 
+                            id="usage-mode-${inspiration.id}" 
+                            class="inspiration-usage-mode"
+                            data-inspiration-id="${inspiration.id}"
+                        >
+                            <option value="auto" ${usage.mode === 'auto' ? 'selected' : ''}>让AI自动判断如何使用（推荐）</option>
+                            <option value="reference" ${usage.mode === 'reference' ? 'selected' : ''}>作为参考材料</option>
+                            <option value="must-include" ${usage.mode === 'must-include' ? 'selected' : ''}>必须包含这个灵感内容</option>
+                            <option value="style" ${usage.mode === 'style' ? 'selected' : ''}>模仿这种风格</option>
+                        </select>
+                    </div>
+                </div>
+            `;
+        }).join('');
+        
+        this.elements.inspirationTabs.querySelectorAll('.inspiration-tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const inspirationId = btn.dataset.id;
+                this.switchInspirationTab(inspirationId);
+            });
+        });
+        
+        this.elements.inspirationTabContents.querySelectorAll('.inspiration-usage-input').forEach(textarea => {
+            textarea.addEventListener('input', (e) => {
+                const inspirationId = e.target.dataset.inspirationId;
+                if (!this.tempInspirationUsages[inspirationId]) {
+                    this.tempInspirationUsages[inspirationId] = { instruction: '', mode: 'auto' };
+                }
+                this.tempInspirationUsages[inspirationId].instruction = e.target.value;
+            });
+        });
+        
+        this.elements.inspirationTabContents.querySelectorAll('.inspiration-usage-mode').forEach(select => {
+            select.addEventListener('change', (e) => {
+                const inspirationId = e.target.dataset.inspirationId;
+                if (!this.tempInspirationUsages[inspirationId]) {
+                    this.tempInspirationUsages[inspirationId] = { instruction: '', mode: 'auto' };
+                }
+                this.tempInspirationUsages[inspirationId].mode = e.target.value;
+            });
+        });
+    },
+    
+    switchInspirationTab(inspirationId) {
+        this.elements.inspirationTabs.querySelectorAll('.inspiration-tab-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.id === inspirationId);
+        });
+        
+        this.elements.inspirationTabContents.querySelectorAll('.inspiration-tab-content').forEach(content => {
+            content.classList.toggle('active', content.dataset.id === inspirationId);
+        });
     },
     
     confirmSelectInspirations() {
         if (this.currentInspirationSelectionContext === 'outline') {
             this.selectedInspirationsForOutline = this.tempSelectedInspirations ? [...this.tempSelectedInspirations] : [];
-            this.selectedInspirationsForOutlineUsage = {
-                instruction: this.elements.inspirationUsageInstruction.value.trim(),
-                mode: this.elements.inspirationUsageMode.value
-            };
+            this.selectedInspirationsForOutlineUsages = this.tempInspirationUsages ? {...this.tempInspirationUsages} : {};
             this.renderSelectedInspirationsPreview('outline');
         } else if (this.currentInspirationSelectionContext === 'content') {
             this.selectedInspirationsForContent = this.tempSelectedInspirations ? [...this.tempSelectedInspirations] : [];
-            this.selectedInspirationsForContentUsage = {
-                instruction: this.elements.inspirationUsageInstruction.value.trim(),
-                mode: this.elements.inspirationUsageMode.value
-            };
+            this.selectedInspirationsForContentUsages = this.tempInspirationUsages ? {...this.tempInspirationUsages} : {};
             this.renderSelectedInspirationsPreview('content');
         }
         
@@ -5588,13 +5693,16 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
     
     renderSelectedInspirationsPreview(context) {
         let selectedInspirations = [];
+        let selectedUsages = {};
         let previewElement = null;
         
         if (context === 'outline') {
             selectedInspirations = this.selectedInspirationsForOutline;
+            selectedUsages = this.selectedInspirationsForOutlineUsages || {};
             previewElement = this.elements.outlineSelectedInspirations;
         } else if (context === 'content') {
             selectedInspirations = this.selectedInspirationsForContent;
+            selectedUsages = this.selectedInspirationsForContentUsages || {};
             previewElement = this.elements.contentSelectedInspirations;
         }
         
@@ -5606,6 +5714,17 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
         }
         
         previewElement.classList.remove('hidden');
+        
+        const getModeLabel = (mode) => {
+            const modeLabels = {
+                'auto': '自动判断',
+                'reference': '参考材料',
+                'must-include': '必须包含',
+                'style': '风格模仿'
+            };
+            return modeLabels[mode] || '自动判断';
+        };
+        
         previewElement.innerHTML = `
             <div class="selected-inspirations-preview-header">
                 <span>已选择 ${selectedInspirations.length} 个灵感：</span>
@@ -5614,10 +5733,20 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
             <div class="selected-inspirations-preview-list">
                 ${selectedInspirations.map(inspiration => {
                     const typeInfo = InspirationManager.getTypeInfo(inspiration.type);
+                    const usage = selectedUsages[inspiration.id] || { mode: 'auto', instruction: '' };
+                    const hasInstruction = usage.instruction && usage.instruction.trim().length > 0;
                     return `
                         <div class="selected-inspiration-preview-item">
-                            <span class="selected-inspiration-preview-icon">${typeInfo.icon}</span>
-                            <span class="selected-inspiration-preview-title">${this.escapeHtml(inspiration.title)}</span>
+                            <div class="selected-inspiration-preview-main">
+                                <span class="selected-inspiration-preview-icon">${typeInfo.icon}</span>
+                                <span class="selected-inspiration-preview-title">${this.escapeHtml(inspiration.title)}</span>
+                                <span class="selected-inspiration-preview-mode">【${getModeLabel(usage.mode)}】</span>
+                            </div>
+                            ${hasInstruction ? `
+                                <div class="selected-inspiration-preview-instruction">
+                                    使用说明：${this.escapeHtml(usage.instruction)}
+                                </div>
+                            ` : ''}
                         </div>
                     `;
                 }).join('')}
@@ -5630,10 +5759,10 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
                 const ctx = btn.dataset.context;
                 if (ctx === 'outline') {
                     this.selectedInspirationsForOutline = [];
-                    this.selectedInspirationsForOutlineUsage = null;
+                    this.selectedInspirationsForOutlineUsages = {};
                 } else if (ctx === 'content') {
                     this.selectedInspirationsForContent = [];
-                    this.selectedInspirationsForContentUsage = null;
+                    this.selectedInspirationsForContentUsages = {};
                 }
                 this.renderSelectedInspirationsPreview(ctx);
             });

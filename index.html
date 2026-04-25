@@ -947,18 +947,13 @@
                     <div id="selected-inspirations-list" class="selected-inspirations-list"></div>
                     
                     <div class="form-group" style="margin-top: 16px;">
-                        <label for="inspiration-usage-instruction">使用说明（可选）：</label>
-                        <textarea id="inspiration-usage-instruction" placeholder="描述如何使用这些灵感，例如：'将这些佳句融入到主角的对话中' 或 '参考这个世界观设定来描写场景'。如果不填写，AI将自动判断如何使用。" style="min-height: 80px;"></textarea>
-                    </div>
-                    
-                    <div class="form-group">
-                        <label>使用方式：</label>
-                        <select id="inspiration-usage-mode">
-                            <option value="auto">让AI自动判断如何使用（推荐）</option>
-                            <option value="reference">作为参考材料</option>
-                            <option value="must-include">必须包含这些灵感内容</option>
-                            <option value="style">模仿这种风格</option>
-                        </select>
+                        <label>为每个灵感配置使用方式（点击选项卡查看详情）：</label>
+                        
+                        <div id="inspiration-tabs-container">
+                            <div id="inspiration-tabs" class="inspiration-tabs"></div>
+                            
+                            <div id="inspiration-tab-contents" class="inspiration-tab-contents"></div>
+                        </div>
                     </div>
                 </div>
             </div>
