@@ -456,6 +456,18 @@ body {
     padding: 16px;
     line-height: 1.8;
     white-space: pre-wrap;
+    min-height: 0;
+}
+
+#outline-markdown-preview {
+    flex: 1;
+    overflow-y: auto;
+    background-color: var(--input-bg);
+    border-radius: var(--radius-md);
+    padding: 24px;
+    line-height: 1.8;
+    border: 1px solid var(--border-color);
+    min-height: 0;
 }
 
 /* 人物面板 */
@@ -559,38 +571,19 @@ body {
     align-items: center;
 }
 
-.view-mode-selector {
-    display: flex;
-    gap: 0;
-    margin-left: auto;
-    border-radius: var(--radius-md);
-    overflow: hidden;
-    border: 1px solid var(--border-color);
-}
-
 .view-mode-btn {
-    background-color: var(--input-bg);
-    border: none;
-    color: var(--text-color);
-    padding: 8px 16px;
-    cursor: pointer;
-    font-size: 14px;
-    font-weight: 500;
-    transition: var(--transition);
-    border-right: 1px solid var(--border-color);
-}
-
-.view-mode-btn:last-child {
-    border-right: none;
-}
-
-.view-mode-btn:hover {
-    background-color: var(--sidebar-hover);
+    /* 继承btn-secondary的样式 */
 }
 
 .view-mode-btn.active {
     background-color: var(--primary-color);
     color: white;
+    border-color: var(--primary-color);
+}
+
+.view-mode-btn.active:hover {
+    background-color: var(--primary-hover);
+    border-color: var(--primary-hover);
 }
 
 .export-options {
@@ -753,6 +746,7 @@ body {
 #plain-text-view {
     white-space: pre-wrap;
     font-family: inherit;
+    min-height: 0;
 }
 
 #plain-text-view::selection {
@@ -769,6 +763,7 @@ body {
     line-height: 1.8;
     border: 1px solid var(--border-color);
     outline: none;
+    min-height: 0;
 }
 
 #editor-content:focus {
