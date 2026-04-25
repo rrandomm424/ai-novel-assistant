@@ -458,8 +458,11 @@ const WritingStyleManager = {
     
     init() {
         const savedStyles = Storage.get(STORAGE_KEYS.WRITING_STYLES);
-        this.styles = savedStyles || [...DEFAULT_WRITING_STYLES];
-        this.save();
+        if (savedStyles) {
+            this.styles = savedStyles;
+        } else {
+            this.styles = [...DEFAULT_WRITING_STYLES];
+        }
     },
     
     save() {
@@ -4912,6 +4915,10 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
                 panel.classList.add('active');
             }
         });
+        
+        if (tabName === 'writing-styles') {
+            this.loadWritingStyles();
+        }
     },
 
     openModal(modal) {
