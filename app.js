@@ -364,6 +364,8 @@ const NovelManager = {
 // ==========================================
 const PromptTemplates = {
     generateOutline: function(novelInfo, chapterCount, characters = []) {
+        const hasCharacters = characters && characters.length > 0;
+        
         let context = `请帮我生成一个完整的小说大纲，具体要求如下：
 
 小说标题：${novelInfo.title || '待命名'}
@@ -371,19 +373,29 @@ const PromptTemplates = {
 基本构思：${novelInfo.description || '请根据类型自由发挥'}
 预计章节数：${chapterCount}章`;
 
-        if (characters && characters.length > 0) {
-            context += `\n\n已有人物设定：`;
-            characters.forEach(char => {
-                context += `\n\n【${char.name}】`;
-                context += `\n角色：${char.role}`;
-                if (char.gender) context += `\n性别：${char.gender}`;
-                if (char.age) context += `\n年龄：${char.age}`;
-                if (char.personality) context += `\n性格：${char.personality}`;
-                if (char.abilities) context += `\n能力：${char.abilities}`;
-                if (char.background) context += `\n背景：${char.background}`;
-                if (char.relationship) context += `\n关系：${char.relationship}`;
+        if (hasCharacters) {
+            context += `\n\n【重要！已有人物设定 - 必须严格遵守】`;
+            context += `\n\n以下人物设定是**强制性要求**，生成大纲时必须严格基于这些人物设定，不得自行创建新的主要人物：`;
+            
+            characters.forEach((char, index) => {
+                context += `\n\n【人物${index + 1}：${char.name}】`;
+                context += `\n- 角色定位：${char.role}`;
+                if (char.gender) context += `\n- 性别：${char.gender}`;
+                if (char.age) context += `\n- 年龄：${char.age}`;
+                if (char.personality) context += `\n- 性格特点：${char.personality}`;
+                if (char.abilities) context += `\n- 能力/技能：${char.abilities}`;
+                if (char.background) context += `\n- 背景故事：${char.background}`;
+                if (char.relationship) context += `\n- 人物关系：${char.relationship}`;
             });
-            context += `\n\n请基于以上人物设定来设计故事情节，确保人物性格和行为一致。`;
+            
+            context += `\n\n【严格约束要求】：`;
+            context += `\n1. **必须**将以上${characters.length}个人物作为**核心人物**来设计故事情节`;
+            context += `\n2. **不得**自行创建新的主要人物（配角可以根据情节需要适当添加，但需明确标注为"配角"）`;
+            context += `\n3. **必须**确保每个人物的性格、背景在故事发展中保持一致`;
+            context += `\n4. **必须**在第二部分"主要人物简介"中**完整复现**这些人物设定`;
+            context += `\n5. **必须**在分章节大纲中明确标注每章涉及的人物`;
+        } else {
+            context += `\n\n【说明】：目前没有预设人物设定，你可以根据小说构思自行设计主要人物。`;
         }
 
         context += `
@@ -395,7 +407,57 @@ const PromptTemplates = {
 描述故事发生的时代、地点、世界观设定等。
 
 ## 第二部分：主要人物简介
-列出所有主要人物，包括姓名、性格、背景等。
+【重要！必须严格按照以下格式和要求输出】
+
+对于每个人物，**必须**包含以下字段，并使用精确的格式：
+
+**格式要求（每个人物）：**
+### 人物姓名：[姓名]
+- **角色定位**：[主角/配角/反派/重要配角等]
+- **性别**：[男/女/不详/其他]
+- **年龄**：[具体年龄或年龄范围]
+- **外貌特征**：[详细的外貌描述]
+- **性格特点**：[详细的性格分析]
+- **能力/技能**：[人物具备的特殊能力或技能]
+- **背景故事**：[人物的出身、经历、家庭背景等]
+- **人物关系**：[与其他人物的关系网络]
+- **核心动机**：[推动人物行动的主要目标或欲望]
+- **角色弧光**：[人物在故事中的成长或变化轨迹]
+
+【严格要求】：
+${hasCharacters ? `
+1. **必须**完整复现之前提供的${characters.length}个人物设定
+2. **必须**使用上述精确的字段名称，便于系统自动解析
+3. **不得**遗漏任何已设定的人物信息
+4. **可以**在原有设定基础上补充合理的细节，但**不得**改变核心设定
+5. 每个人物之间用"---"分隔线分隔
+` : `
+1. 请根据小说构思设计主要人物
+2. **必须**使用上述精确的字段名称，便于系统自动解析
+3. 主角至少设计1-2人，配角根据需要设计
+4. 每个人物之间用"---"分隔线分隔
+`}
+
+【示例格式】：
+### 人物姓名：林风
+- **角色定位**：主角
+- **性别**：男
+- **年龄**：22岁
+- **外貌特征**：身材修长，面容清秀，眼神中带着坚毅，左眉上方有一道浅浅的疤痕
+- **性格特点**：外表冷静，内心炽热，重情重义，一旦认定的事情就会坚持到底
+- **能力/技能**：精通剑术，拥有特殊的感知能力
+- **背景故事**：出身于普通农家，少年时遭遇变故，被一位神秘老者收养并传授武艺
+- **人物关系**：与女主角苏晴是青梅竹马，与反派萧天是宿敌
+- **核心动机**：为了保护身边的人，为了揭开自己身世之谜
+- **角色弧光**：从一个只想安稳度日的年轻人，成长为肩负天下重任的英雄
+
+---
+
+### 人物姓名：苏晴
+- **角色定位**：女主角
+- **性别**：女
+- **年龄**：20岁
+- ...（其他字段）
 
 ## 第三部分：故事主线发展脉络
 用简短的几句话描述整个故事的起承转合。
@@ -1401,14 +1463,22 @@ const UIController = {
             NovelManager.save();
             this.renderOutline();
             
-            const extractedCount = this.extractCharactersFromOutline(outline, novel);
-            if (extractedCount > 0) {
-                if (confirm(`大纲中检测到 ${extractedCount} 个人物，是否同步到人物设定？`)) {
-                    this.renderCharacters();
-                }
-            } else {
-                alert('大纲生成成功！');
+            const syncResult = this.syncCharactersFromOutline(outline, novel);
+            
+            let message = '大纲生成成功！\n\n';
+            
+            if (syncResult.added > 0) {
+                message += `✓ 新增 ${syncResult.added} 个人物\n`;
             }
+            if (syncResult.updated > 0) {
+                message += `✓ 更新 ${syncResult.updated} 个人物信息\n`;
+            }
+            if (syncResult.added === 0 && syncResult.updated === 0) {
+                message += '人物信息已保持同步';
+            }
+            
+            this.renderCharacters();
+            alert(message);
             
         } catch (error) {
             alert('生成大纲失败：' + error.message);
@@ -1542,6 +1612,279 @@ const UIController = {
         return addedCount;
     },
 
+    async autoRegenerateOutlineAfterCharacterChange() {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        if (!APIManager.hasApiKey()) {
+            alert('请先在设置中配置API Key');
+            this.openModal(this.elements.apiSettingsModal);
+            return;
+        }
+        
+        const chapterCount = this.estimateChapterCountFromOutline(novel.outline) || 20;
+        const description = novel.description || '继续沿用之前的小说构思';
+        
+        const novelInfo = {
+            title: novel.title,
+            genre: novel.genre,
+            description: description
+        };
+        
+        try {
+            const messages = [
+                { role: 'user', content: PromptTemplates.generateOutline(novelInfo, chapterCount, novel.characters) }
+            ];
+            
+            const outlineTab = Array.from(this.elements.tabs).find(t => t.dataset.tab === 'outline');
+            if (outlineTab) this.switchTab(outlineTab);
+            
+            this.elements.outlineContent.innerHTML = `
+                <div style="text-align: center; padding: 40px;">
+                    <span class="loading"></span>
+                    <p style="margin-top: 16px;">正在基于最新人物设定重新生成大纲，请稍候...</p>
+                    <p style="font-size: 12px; margin-top: 8px; color: var(--text-muted);">
+                        人物数量：${novel.characters?.length || 0} 人 | 预计章节：${chapterCount} 章
+                    </p>
+                </div>
+            `;
+            
+            const outline = await APIManager.callAPI(messages);
+            
+            novel.outline = outline;
+            NovelManager.save();
+            this.renderOutline();
+            
+            const syncResult = this.syncCharactersFromOutline(outline, novel);
+            
+            let message = '大纲重新生成成功！\n\n';
+            
+            if (syncResult.added > 0) {
+                message += `✓ 新增 ${syncResult.added} 个人物\n`;
+            }
+            if (syncResult.updated > 0) {
+                message += `✓ 更新 ${syncResult.updated} 个人物信息\n`;
+            }
+            if (syncResult.added === 0 && syncResult.updated === 0) {
+                message += '人物信息已保持同步';
+            }
+            
+            this.renderCharacters();
+            alert(message);
+            
+        } catch (error) {
+            alert('重新生成大纲失败：' + error.message);
+            this.renderOutline();
+        }
+    },
+
+    estimateChapterCountFromOutline(outlineText) {
+        if (!outlineText) return 20;
+        
+        const atMarkPattern = /@@@第(\d+)章@@@/g;
+        let match;
+        let maxChapter = 0;
+        
+        while ((match = atMarkPattern.exec(outlineText)) !== null) {
+            const chapterNum = parseInt(match[1]);
+            if (chapterNum > maxChapter) maxChapter = chapterNum;
+        }
+        
+        if (maxChapter > 0) return maxChapter;
+        
+        const legacyPattern = /第\s*(\d+)\s*[章节篇]/g;
+        while ((match = legacyPattern.exec(outlineText)) !== null) {
+            const chapterNum = parseInt(match[1]);
+            if (chapterNum > maxChapter) maxChapter = chapterNum;
+        }
+        
+        return maxChapter > 0 ? maxChapter : 20;
+    },
+
+    syncCharactersFromOutline(outlineText, novel) {
+        if (!outlineText || !novel) return { added: 0, updated: 0 };
+        
+        const result = { added: 0, updated: 0 };
+        const parsedCharacters = this.parseCharactersFromEnhancedOutline(outlineText);
+        
+        if (parsedCharacters.length === 0) {
+            const basicCount = this.extractCharactersFromOutline(outlineText, novel);
+            result.added = basicCount;
+            return result;
+        }
+        
+        const existingNames = novel.characters ? novel.characters.map(c => c.name) : [];
+        
+        parsedCharacters.forEach(parsedChar => {
+            const existingIndex = novel.characters.findIndex(
+                c => this.namesMatch(c.name, parsedChar.name)
+            );
+            
+            if (existingIndex === -1) {
+                novel.characters.push({
+                    id: generateId(),
+                    ...parsedChar,
+                    customFields: []
+                });
+                result.added++;
+            } else {
+                const existingChar = novel.characters[existingIndex];
+                let hasUpdates = false;
+                
+                if (parsedChar.role && !existingChar.role) {
+                    existingChar.role = parsedChar.role;
+                    hasUpdates = true;
+                }
+                if (parsedChar.gender && !existingChar.gender) {
+                    existingChar.gender = parsedChar.gender;
+                    hasUpdates = true;
+                }
+                if (parsedChar.age && !existingChar.age) {
+                    existingChar.age = parsedChar.age;
+                    hasUpdates = true;
+                }
+                if (parsedChar.personality && !existingChar.personality) {
+                    existingChar.personality = parsedChar.personality;
+                    hasUpdates = true;
+                }
+                if (parsedChar.abilities && !existingChar.abilities) {
+                    existingChar.abilities = parsedChar.abilities;
+                    hasUpdates = true;
+                }
+                if (parsedChar.background && !existingChar.background) {
+                    existingChar.background = parsedChar.background;
+                    hasUpdates = true;
+                }
+                if (parsedChar.relationship && !existingChar.relationship) {
+                    existingChar.relationship = parsedChar.relationship;
+                    hasUpdates = true;
+                }
+                
+                if (hasUpdates) {
+                    result.updated++;
+                }
+            }
+        });
+        
+        if (result.added > 0 || result.updated > 0) {
+            NovelManager.save();
+        }
+        
+        return result;
+    },
+
+    namesMatch(name1, name2) {
+        if (!name1 || !name2) return false;
+        
+        const n1 = name1.trim().toLowerCase();
+        const n2 = name2.trim().toLowerCase();
+        
+        if (n1 === n2) return true;
+        
+        if (n1.includes(n2) || n2.includes(n1)) return true;
+        
+        const clean1 = n1.replace(/[（(].*[）)]/g, '').trim();
+        const clean2 = n2.replace(/[（(].*[）)]/g, '').trim();
+        
+        return clean1 === clean2;
+    },
+
+    parseCharactersFromEnhancedOutline(outlineText) {
+        const characters = [];
+        
+        const characterSectionMatch = outlineText.match(/##\s*第二部分[：:：]?\s*主要人物简介[\s\S]*?(?=##\s*第三部分|$)/i);
+        
+        if (!characterSectionMatch) return characters;
+        
+        const characterSection = characterSectionMatch[0];
+        
+        const characterBlocks = characterSection.split(/###\s*人物姓名[：:：]\s*/);
+        
+        for (let i = 1; i < characterBlocks.length; i++) {
+            const block = characterBlocks[i];
+            const character = this.parseCharacterBlock(block);
+            if (character && character.name) {
+                characters.push(character);
+            }
+        }
+        
+        if (characters.length === 0) {
+            const separatorBlocks = characterSection.split(/---+/);
+            for (const block of separatorBlocks) {
+                const character = this.parseCharacterBlock(block);
+                if (character && character.name) {
+                    characters.push(character);
+                }
+            }
+        }
+        
+        return characters;
+    },
+
+    parseCharacterBlock(block) {
+        if (!block || block.trim() === '') return null;
+        
+        const character = {
+            name: '',
+            role: '配角',
+            gender: '',
+            age: '',
+            personality: '',
+            abilities: '',
+            background: '',
+            relationship: '',
+            appearance: '',
+            motivation: '',
+            arc: ''
+        };
+        
+        const firstLineMatch = block.match(/^([^\n]+)/);
+        if (firstLineMatch) {
+            let name = firstLineMatch[1].trim();
+            name = name.replace(/^[：:：].*$/, '');
+            name = name.replace(/^[-*•\d]+\s*/, '');
+            character.name = name;
+        }
+        
+        const fieldPatterns = [
+            { key: 'role', patterns: [/角色定位[：:：]\s*([^\n]+)/i, /角色[：:：]\s*([^\n]+)/i] },
+            { key: 'gender', patterns: [/性别[：:：]\s*([^\n]+)/i] },
+            { key: 'age', patterns: [/年龄[：:：]\s*([^\n]+)/i] },
+            { key: 'appearance', patterns: [/外貌特征[：:：]\s*((?:(?!\n\s*-?\s*\*\*[\u4e00-\u9fa5]+\*\*[：:：])[\s\S])+)/i] },
+            { key: 'personality', patterns: [/性格特点[：:：]\s*((?:(?!\n\s*-?\s*\*\*[\u4e00-\u9fa5]+\*\*[：:：])[\s\S])+)/i, /性格[：:：]\s*((?:(?!\n\s*-?\s*\*\*[\u4e00-\u9fa5]+\*\*[：:：])[\s\S])+)/i] },
+            { key: 'abilities', patterns: [/能力[：:：]\s*((?:(?!\n\s*-?\s*\*\*[\u4e00-\u9fa5]+\*\*[：:：])[\s\S])+)/i, /技能[：:：]\s*((?:(?!\n\s*-?\s*\*\*[\u4e00-\u9fa5]+\*\*[：:：])[\s\S])+)/i] },
+            { key: 'background', patterns: [/背景故事[：:：]\s*((?:(?!\n\s*-?\s*\*\*[\u4e00-\u9fa5]+\*\*[：:：])[\s\S])+)/i, /背景[：:：]\s*((?:(?!\n\s*-?\s*\*\*[\u4e00-\u9fa5]+\*\*[：:：])[\s\S])+)/i] },
+            { key: 'relationship', patterns: [/人物关系[：:：]\s*((?:(?!\n\s*-?\s*\*\*[\u4e00-\u9fa5]+\*\*[：:：])[\s\S])+)/i, /关系[：:：]\s*((?:(?!\n\s*-?\s*\*\*[\u4e00-\u9fa5]+\*\*[：:：])[\s\S])+)/i] },
+            { key: 'motivation', patterns: [/核心动机[：:：]\s*((?:(?!\n\s*-?\s*\*\*[\u4e00-\u9fa5]+\*\*[：:：])[\s\S])+)/i] },
+            { key: 'arc', patterns: [/角色弧光[：:：]\s*((?:(?!\n\s*-?\s*\*\*[\u4e00-\u9fa5]+\*\*[：:：])[\s\S])+)/i] }
+        ];
+        
+        fieldPatterns.forEach(({ key, patterns }) => {
+            for (const pattern of patterns) {
+                const match = block.match(pattern);
+                if (match) {
+                    character[key] = match[1].trim();
+                    break;
+                }
+            }
+        });
+        
+        if (!character.name || character.name.trim() === '') {
+            const nameMatch = block.match(/([^\n：:：]+)[：:：]/);
+            if (nameMatch) {
+                character.name = nameMatch[1].trim();
+            }
+        }
+        
+        Object.keys(character).forEach(key => {
+            if (typeof character[key] === 'string') {
+                character[key] = character[key].replace(/\n\s*-?\s*\*\*[\u4e00-\u9fa5]+\*\*[：:：].*$/, '').trim();
+            }
+        });
+        
+        return character.name ? character : null;
+    },
+
     importOutline() {
         const novel = NovelManager.getCurrentNovel();
         if (!novel) return;
@@ -1558,16 +1901,22 @@ const UIController = {
         this.elements.importOutlineText.value = '';
         this.renderOutline();
         
-        const extractedCount = this.extractCharactersFromOutline(content, novel);
-        if (extractedCount > 0) {
-            if (confirm(`大纲中检测到 ${extractedCount} 个人物，是否同步到人物设定？`)) {
-                this.renderCharacters();
-            } else {
-                alert('大纲导入成功！');
-            }
-        } else {
-            alert('大纲导入成功！');
+        const syncResult = this.syncCharactersFromOutline(content, novel);
+        
+        let message = '大纲导入成功！\n\n';
+        
+        if (syncResult.added > 0) {
+            message += `✓ 新增 ${syncResult.added} 个人物\n`;
         }
+        if (syncResult.updated > 0) {
+            message += `✓ 更新 ${syncResult.updated} 个人物信息\n`;
+        }
+        if (syncResult.added === 0 && syncResult.updated === 0) {
+            message += '人物信息已保持同步';
+        }
+        
+        this.renderCharacters();
+        alert(message);
     },
 
     clearOutline() {
@@ -2421,6 +2770,23 @@ const UIController = {
         NovelManager.save();
         this.closeModal(this.elements.characterEditorModal);
         this.renderCharacters();
+        
+        if (novel.outline && novel.outline.trim() !== '') {
+            const isEdit = !!this.editingCharacterId;
+            const action = isEdit ? '修改' : '添加';
+            const shouldRegenerate = confirm(
+                `已${action}人物"${name}"。\n\n` +
+                `检测到当前已有小说大纲，是否基于最新的人物设定重新生成大纲？\n\n` +
+                `点击"确定"：重新生成大纲（会覆盖现有大纲）\n` +
+                `点击"取消"：保留现有大纲`
+            );
+            
+            if (shouldRegenerate) {
+                this.autoRegenerateOutlineAfterCharacterChange();
+                return;
+            }
+        }
+        
         alert('人物保存成功！');
     },
 
@@ -2494,6 +2860,21 @@ const UIController = {
             
             NovelManager.save();
             this.renderCharacters();
+            
+            if (novel.outline && novel.outline.trim() !== '') {
+                const charNames = characters.map(c => c.name).join('、');
+                const shouldRegenerate = confirm(
+                    `已成功生成 ${characters.length} 个人物：${charNames}\n\n` +
+                    `检测到当前已有小说大纲，是否基于最新的人物设定重新生成大纲？\n\n` +
+                    `点击"确定"：重新生成大纲（会覆盖现有大纲）\n` +
+                    `点击"取消"：保留现有大纲`
+                );
+                
+                if (shouldRegenerate) {
+                    this.autoRegenerateOutlineAfterCharacterChange();
+                    return;
+                }
+            }
             
             alert(`成功生成 ${characters.length} 个人物！`);
             
