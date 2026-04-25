@@ -41,6 +41,7 @@
                         <button class="tab" data-tab="chapter-outlines">章节细纲</button>
                         <button class="tab" data-tab="characters">人物设定</button>
                         <button class="tab" data-tab="writing-styles">文风学习</button>
+                        <button class="tab" data-tab="inspiration">灵感库</button>
                         <button class="tab" data-tab="editor">文本编辑</button>
                     </div>
                     <div class="workspace-actions">
@@ -162,6 +163,69 @@
                                 <div id="no-style-selected" class="no-style-selected">
                                     <p>请选择一个文风查看详情</p>
                                     <p class="hint">或上传新文本进行学习</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 灵感库面板 -->
+                <div id="inspiration-panel" class="panel">
+                    <div class="inspiration-container">
+                        <div class="inspiration-actions">
+                            <button id="new-inspiration-btn" class="btn btn-primary">+ 添加灵感</button>
+                            <button id="import-inspiration-btn" class="btn btn-secondary">📥 导入灵感</button>
+                            <select id="inspiration-filter" class="btn btn-secondary">
+                                <option value="all">全部类型</option>
+                                <option value="sentence">佳句名言</option>
+                                <option value="setting">世界观设定</option>
+                                <option value="character">人物灵感</option>
+                                <option value="plot">情节构思</option>
+                                <option value="image">图片素材</option>
+                            </select>
+                        </div>
+                        
+                        <div class="inspiration-grid">
+                            <div class="inspiration-list-wrapper">
+                                <h3>我的灵感</h3>
+                                <div id="inspiration-list" class="inspiration-list"></div>
+                            </div>
+                            
+                            <div class="inspiration-details-wrapper">
+                                <div id="inspiration-details" class="inspiration-details hidden">
+                                    <div class="inspiration-header">
+                                        <h3 id="inspiration-title" class="inspiration-title"></h3>
+                                        <div class="inspiration-type-badge" id="inspiration-type-badge"></div>
+                                        <div class="inspiration-actions">
+                                            <button id="edit-inspiration-btn" class="btn btn-secondary">✏️ 编辑</button>
+                                            <button id="delete-inspiration-btn" class="btn btn-danger">🗑️ 删除</button>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="inspiration-section">
+                                        <div class="inspiration-section-title">📝 灵感内容</div>
+                                        <div id="inspiration-content" class="inspiration-content"></div>
+                                    </div>
+                                    
+                                    <div id="inspiration-images-section" class="inspiration-section hidden">
+                                        <div class="inspiration-section-title">🖼️ 相关图片</div>
+                                        <div id="inspiration-images" class="inspiration-images"></div>
+                                    </div>
+                                    
+                                    <div class="inspiration-section">
+                                        <div class="inspiration-section-title">🏷️ 标签</div>
+                                        <div id="inspiration-tags" class="inspiration-tags"></div>
+                                    </div>
+                                    
+                                    <div class="inspiration-section">
+                                        <div class="inspiration-section-title">📅 创建时间</div>
+                                        <div id="inspiration-created-at" class="inspiration-created-at"></div>
+                                    </div>
+                                </div>
+                                
+                                <div id="no-inspiration-selected" class="no-inspiration-selected">
+                                    <p>请选择一个灵感查看详情</p>
+                                    <p class="hint">或点击"+ 添加灵感"创建新的灵感</p>
                                 </div>
                             </div>
                         </div>
@@ -490,6 +554,11 @@
                     <label for="outline-chapters">预计章节数</label>
                     <input type="number" id="outline-chapters" min="5" max="100" value="20">
                 </div>
+                <div class="form-group">
+                    <label>灵感库（可选）</label>
+                    <button type="button" id="select-inspiration-for-outline-btn" class="btn btn-secondary">🎨 从灵感库选择</button>
+                    <div id="outline-selected-inspirations" class="selected-inspirations-preview hidden" style="margin-top: 12px;"></div>
+                </div>
             </div>
             <div class="modal-footer">
                 <button class="btn btn-secondary modal-cancel">取消</button>
@@ -720,6 +789,11 @@
                     <label for="chapter-content-ideas">补充要求（可选）：</label>
                     <textarea id="chapter-content-ideas" placeholder="例如：增加更多心理描写，让对话更加幽默..."></textarea>
                 </div>
+                <div class="form-group">
+                    <label>灵感库（可选）</label>
+                    <button type="button" id="select-inspiration-for-content-btn" class="btn btn-secondary">🎨 从灵感库选择</button>
+                    <div id="content-selected-inspirations" class="selected-inspirations-preview hidden" style="margin-top: 12px;"></div>
+                </div>
             </div>
             <div class="modal-footer">
                 <button class="btn btn-secondary modal-cancel">取消</button>
@@ -785,6 +859,112 @@
             <div class="modal-footer">
                 <button id="copy-all-outline-btn" class="btn btn-secondary">📋 全选并复制</button>
                 <button class="btn btn-secondary modal-cancel">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框：添加/编辑灵感 -->
+    <div id="inspiration-editor-modal" class="modal hidden">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h2 id="inspiration-editor-title">添加灵感</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="inspiration-title-input">灵感标题</label>
+                    <input type="text" id="inspiration-title-input" placeholder="例如：经典对话句式、主角背景设定...">
+                </div>
+                
+                <div class="form-group">
+                    <label for="inspiration-type-select">灵感类型</label>
+                    <select id="inspiration-type-select">
+                        <option value="sentence">佳句名言</option>
+                        <option value="setting">世界观设定</option>
+                        <option value="character">人物灵感</option>
+                        <option value="plot">情节构思</option>
+                        <option value="image">图片素材</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label for="inspiration-content-input">灵感内容</label>
+                    <textarea id="inspiration-content-input" placeholder="输入你的灵感内容，比如好的句子、设定等..." style="min-height: 150px;"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label>上传图片（可选）</label>
+                    <div class="upload-area" id="inspiration-upload-area">
+                        <div class="upload-placeholder">
+                            <p>📁 拖拽图片到此处</p>
+                            <p class="upload-hint">或点击选择图片</p>
+                            <p class="upload-info">支持 .jpg, .png, .gif 格式</p>
+                        </div>
+                        <input type="file" id="inspiration-image-input" accept=".jpg,.jpeg,.png,.gif" style="display: none;" multiple>
+                    </div>
+                    <div id="inspiration-selected-images" class="selected-images-preview"></div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="inspiration-tags-input">标签（用逗号分隔）</label>
+                    <input type="text" id="inspiration-tags-input" placeholder="例如：玄幻,战斗,主角,经典台词">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="save-inspiration-btn" class="btn btn-primary">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框：选择灵感 -->
+    <div id="select-inspiration-modal" class="modal hidden">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h2 id="select-inspiration-title">选择灵感</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>筛选类型：</label>
+                    <select id="select-inspiration-filter" class="btn btn-secondary">
+                        <option value="all">全部类型</option>
+                        <option value="sentence">佳句名言</option>
+                        <option value="setting">世界观设定</option>
+                        <option value="character">人物灵感</option>
+                        <option value="plot">情节构思</option>
+                        <option value="image">图片素材</option>
+                    </select>
+                </div>
+                
+                <div class="form-group">
+                    <label>选择要使用的灵感（可多选）：</label>
+                    <div id="select-inspiration-list" class="select-inspiration-list"></div>
+                </div>
+                
+                <div id="selected-inspirations-container" class="form-group hidden">
+                    <label>已选择的灵感：</label>
+                    <div id="selected-inspirations-list" class="selected-inspirations-list"></div>
+                    
+                    <div class="form-group" style="margin-top: 16px;">
+                        <label for="inspiration-usage-instruction">使用说明（可选）：</label>
+                        <textarea id="inspiration-usage-instruction" placeholder="描述如何使用这些灵感，例如：'将这些佳句融入到主角的对话中' 或 '参考这个世界观设定来描写场景'。如果不填写，AI将自动判断如何使用。" style="min-height: 80px;"></textarea>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>使用方式：</label>
+                        <select id="inspiration-usage-mode">
+                            <option value="auto">让AI自动判断如何使用（推荐）</option>
+                            <option value="reference">作为参考材料</option>
+                            <option value="must-include">必须包含这些灵感内容</option>
+                            <option value="style">模仿这种风格</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="confirm-select-inspiration-btn" class="btn btn-primary">确认选择</button>
             </div>
         </div>
     </div>
