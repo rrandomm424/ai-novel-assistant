@@ -2581,6 +2581,181 @@ body {
     color: var(--text-color);
 }
 
+.selected-inspiration-preview-main {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.selected-inspiration-preview-mode {
+    font-size: 11px;
+    color: var(--primary-color);
+    background-color: rgba(16, 163, 127, 0.1);
+    padding: 2px 6px;
+    border-radius: 4px;
+}
+
+.selected-inspiration-preview-instruction {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 4px;
+    padding-left: 18px;
+    font-style: italic;
+}
+
+.inspiration-tabs-container {
+    margin-top: 12px;
+}
+
+.inspiration-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 0;
+}
+
+.inspiration-tab-btn {
+    padding: 8px 16px;
+    border: 1px solid var(--border-color);
+    border-bottom: none;
+    background-color: var(--input-bg);
+    color: var(--text-muted);
+    border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+    cursor: pointer;
+    font-size: 13px;
+    transition: var(--transition);
+    margin-bottom: -1px;
+}
+
+.inspiration-tab-btn:hover {
+    background-color: var(--hover-bg);
+    color: var(--text-color);
+}
+
+.inspiration-tab-btn.active {
+    background-color: var(--bg-color);
+    color: var(--primary-color);
+    border-color: var(--primary-color);
+    border-bottom: 1px solid var(--bg-color);
+    font-weight: 500;
+}
+
+.inspiration-tab-contents {
+    border: 1px solid var(--border-color);
+    border-radius: 0 var(--radius-md) var(--radius-md) var(--radius-md);
+    background-color: var(--bg-color);
+}
+
+.inspiration-tab-content {
+    display: none;
+    padding: 16px;
+}
+
+.inspiration-tab-content.active {
+    display: block;
+}
+
+.inspiration-tab-preview {
+    background-color: var(--input-bg);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    padding: 12px;
+    margin-bottom: 16px;
+}
+
+.inspiration-tab-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.inspiration-tab-icon {
+    font-size: 16px;
+}
+
+.inspiration-tab-type {
+    font-size: 11px;
+    color: var(--primary-color);
+    background-color: rgba(16, 163, 127, 0.1);
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+
+.inspiration-tab-title {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-color);
+}
+
+.inspiration-tab-content-text {
+    font-size: 13px;
+    color: var(--text-color);
+    line-height: 1.6;
+    white-space: pre-wrap;
+}
+
+.inspiration-tab-meta {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 8px;
+}
+
+.inspiration-tab-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 8px;
+}
+
+.inspiration-tab-tag {
+    font-size: 11px;
+    color: var(--text-muted);
+    background-color: var(--hover-bg);
+    padding: 2px 8px;
+    border-radius: 10px;
+}
+
+.inspiration-usage-input {
+    width: 100%;
+    min-height: 80px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background-color: var(--input-bg);
+    color: var(--text-color);
+    font-size: 13px;
+    line-height: 1.5;
+    resize: vertical;
+    transition: var(--transition);
+}
+
+.inspiration-usage-input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(16, 163, 127, 0.1);
+}
+
+.inspiration-usage-mode {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background-color: var(--input-bg);
+    color: var(--text-color);
+    font-size: 13px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.inspiration-usage-mode:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 3px rgba(16, 163, 127, 0.1);
+}
+
 /* 响应式布局 */
 @media (max-width: 900px) {
     .inspiration-grid {
@@ -2608,5 +2783,15 @@ body {
     .select-inspiration-item {
         flex-direction: row;
         align-items: flex-start;
+    }
+    
+    .inspiration-tabs {
+        flex-direction: row;
+        overflow-x: auto;
+    }
+    
+    .inspiration-tab-btn {
+        flex-shrink: 0;
+        white-space: nowrap;
     }
 }
