@@ -1140,6 +1140,9 @@ body {
     padding: 12px;
     border-radius: var(--radius-md);
     font-size: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .test-result.success {
@@ -1154,14 +1157,31 @@ body {
     color: var(--danger-color);
 }
 
-.test-result.loading {
+.test-result.test-loading {
     background-color: rgba(16, 163, 127, 0.1);
     border: 1px solid var(--primary-color);
     color: var(--primary-color);
 }
 
 .test-result-icon {
-    margin-right: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.test-result-icon.loading {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-top-color: var(--primary-color);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-right: 4px;
+}
+
+.test-result-text {
+    display: inline;
 }
 
 /* 章节细纲面板 */
@@ -1349,6 +1369,43 @@ body {
     border-radius: var(--radius-sm);
     background-color: var(--primary-color);
     color: white;
+}
+
+.provider-card-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.btn-sm {
+    padding: 4px 12px;
+    font-size: 12px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: var(--transition);
+    border: 1px solid transparent;
+}
+
+.btn-sm.btn-outline {
+    background-color: transparent;
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+.btn-sm.btn-outline:hover {
+    background-color: rgba(16, 163, 127, 0.1);
+}
+
+.btn-sm.btn-secondary {
+    background-color: var(--border-color);
+    border-color: var(--border-color);
+    color: var(--text-color);
+}
+
+.btn-sm.btn-secondary:hover {
+    background-color: var(--input-bg);
+    border-color: var(--primary-color);
 }
 
 /* 预设服务商样式 */

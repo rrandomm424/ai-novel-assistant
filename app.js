@@ -3031,6 +3031,8 @@ const UIController = {
             }
         });
         
+        this.loadStyleSelectOptions();
+        
         this.openModal(this.elements.generateChapterContentModal);
     },
 
@@ -4044,7 +4046,7 @@ const UIController = {
             
             return `
             <div class="provider-card ${isActive ? 'active' : ''}" data-id="${this.escapeHtml(provider.id)}">
-                <div class="provider-info">
+                <div class="provider-info" style="flex: 1;">
                     <div class="provider-name">
                         ${this.escapeHtml(provider.name)}
                         ${isActive ? '<span class="provider-badge">当前使用</span>' : ''}
@@ -4054,13 +4056,39 @@ const UIController = {
                         ${provider.defaultModel ? ` | 模型: ${this.escapeHtml(provider.defaultModel)}` : ''}
                     </div>
                 </div>
+                <div class="provider-card-actions">
+                    ${!isActive ? `<button class="btn-sm btn-outline set-active-btn" data-id="${this.escapeHtml(provider.id)}">切换</button>` : ''}
+                    <button class="btn-sm btn-secondary edit-provider-btn" data-id="${this.escapeHtml(provider.id)}">编辑</button>
+                </div>
             </div>
             `;
         }).join('');
         
+        this.elements.providersList.querySelectorAll('.set-active-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const providerId = btn.dataset.id;
+                APIManager.setActiveProvider(providerId);
+                this.renderProviders();
+            });
+        });
+        
+        this.elements.providersList.querySelectorAll('.edit-provider-btn').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                this.selectProvider(btn.dataset.id);
+            });
+        });
+        
         this.elements.providersList.querySelectorAll('.provider-card').forEach(card => {
             card.addEventListener('click', () => {
-                this.selectProvider(card.dataset.id);
+                const providerId = card.dataset.id;
+                const isActive = card.classList.contains('active');
+                
+                if (!isActive) {
+                    APIManager.setActiveProvider(providerId);
+                    this.renderProviders();
+                }
             });
         });
     },
@@ -4285,9 +4313,9 @@ const UIController = {
             return;
         }
         
-        this.elements.providerTestResult.className = 'test-result loading';
+        this.elements.providerTestResult.className = 'test-result test-loading';
         this.elements.providerTestResult.classList.remove('hidden');
-        this.elements.providerTestResult.innerHTML = '<span class="test-result-icon">⏳</span>正在测试连接...';
+        this.elements.providerTestResult.innerHTML = '<span class="test-result-icon loading"></span><span class="test-result-text">正在测试连接...</span>';
         
         const result = await APIManager.testConnection(
             this.selectedProviderId, 
@@ -4298,7 +4326,7 @@ const UIController = {
         
         if (result.success) {
             this.elements.providerTestResult.className = 'test-result success';
-            this.elements.providerTestResult.innerHTML = `<span class="test-result-icon">✅</span>${result.message}`;
+            this.elements.providerTestResult.innerHTML = `<span class="test-result-icon">✅</span><span class="test-result-text">${this.escapeHtml(result.message)}</span>`;
             
             if (modelId) {
                 APIManager.addModelToProvider(this.selectedProviderId, modelId);
@@ -4306,7 +4334,7 @@ const UIController = {
             }
         } else {
             this.elements.providerTestResult.className = 'test-result error';
-            this.elements.providerTestResult.innerHTML = `<span class="test-result-icon">❌</span>${result.message}`;
+            this.elements.providerTestResult.innerHTML = `<span class="test-result-icon">❌</span><span class="test-result-text">${this.escapeHtml(result.message)}</span>`;
         }
     },
 
@@ -4790,12 +4818,6 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
                 this.elements.contentStyleSelect.appendChild(option);
             });
         }
-    },
-
-    openGenerateChapterContentModal() {
-        this.loadChapterOutlinesForContentSelect();
-        this.loadStyleSelectOptions();
-        this.openModal(this.elements.generateChapterContentModal);
     },
 
     saveCurrentNovel() {
