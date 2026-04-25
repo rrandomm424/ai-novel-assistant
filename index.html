@@ -40,6 +40,7 @@
                         <button class="tab" data-tab="outline">小说大纲</button>
                         <button class="tab" data-tab="chapter-outlines">章节细纲</button>
                         <button class="tab" data-tab="characters">人物设定</button>
+                        <button class="tab" data-tab="writing-styles">文风学习</button>
                         <button class="tab" data-tab="editor">文本编辑</button>
                     </div>
                     <div class="workspace-actions">
@@ -105,6 +106,68 @@
                     </div>
                 </div>
 
+                <!-- 文风学习面板 -->
+                <div id="writing-styles-panel" class="panel">
+                    <div class="writing-styles-container">
+                        <div class="writing-styles-actions">
+                            <button id="upload-text-btn" class="btn btn-primary">📤 上传文本学习</button>
+                            <button id="learn-from-novel-btn" class="btn btn-secondary">📚 从当前小说学习</button>
+                        </div>
+                        
+                        <div class="writing-styles-grid">
+                            <div class="writing-styles-list-wrapper">
+                                <h3>已学习文风</h3>
+                                <div id="writing-styles-list" class="writing-styles-list"></div>
+                            </div>
+                            
+                            <div class="writing-style-details-wrapper">
+                                <div id="writing-style-details" class="writing-style-details hidden">
+                                    <div class="style-header">
+                                        <h3 id="style-name" class="style-name"></h3>
+                                        <div class="style-actions">
+                                            <button id="edit-style-btn" class="btn btn-secondary">✏️ 编辑</button>
+                                            <button id="delete-style-btn" class="btn btn-danger">🗑️ 删除</button>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="style-section">
+                                        <div class="style-section-title">📋 文风简介</div>
+                                        <div id="style-description" class="style-description"></div>
+                                    </div>
+                                    
+                                    <div class="style-section">
+                                        <div class="style-section-title">🎯 行文特点</div>
+                                        <div id="style-features" class="style-features"></div>
+                                    </div>
+                                    
+                                    <div class="style-section">
+                                        <div class="style-section-title">💬 常用词汇</div>
+                                        <div id="style-vocabulary" class="style-vocabulary"></div>
+                                    </div>
+                                    
+                                    <div class="style-section">
+                                        <div class="style-section-title">📖 示例片段</div>
+                                        <div id="style-examples" class="style-examples"></div>
+                                    </div>
+                                    
+                                    <div class="style-section">
+                                        <div class="style-section-title">💡 生成提示词</div>
+                                        <div class="style-prompt-container">
+                                            <pre id="style-system-prompt" class="style-system-prompt"></pre>
+                                            <button id="copy-prompt-btn" class="btn btn-secondary copy-btn">📋 复制提示词</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div id="no-style-selected" class="no-style-selected">
+                                    <p>请选择一个文风查看详情</p>
+                                    <p class="hint">或上传新文本进行学习</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- 文本编辑面板 -->
                 <div id="editor-panel" class="panel">
                     <div class="editor-container">
@@ -167,41 +230,246 @@
 
     <!-- 模态框：API设置 -->
     <div id="api-settings-modal" class="modal hidden">
-        <div class="modal-content">
+        <div class="modal-content modal-large">
             <div class="modal-header">
                 <h2>API设置</h2>
                 <button class="modal-close">&times;</button>
             </div>
             <div class="modal-body">
                 <div class="form-group">
-                    <label for="api-key">百炼平台 API Key</label>
-                    <input type="password" id="api-key" placeholder="输入你的API Key">
-                    <p class="form-hint">API Key将只保存在本地浏览器中，不会上传到任何服务器</p>
+                    <label>服务商列表</label>
+                    <div class="providers-list" id="providers-list"></div>
+                    <div class="form-group" style="margin-top: 12px; margin-bottom: 0;">
+                        <button type="button" id="add-provider-btn" class="btn btn-secondary">+ 添加新服务商</button>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="api-model">模型ID</label>
-                    <input type="text" id="api-model" placeholder="输入模型ID，例如：qwen-max">
-                    <p class="form-hint">请输入百炼平台提供的模型ID（如 qwen-max、qwen-plus 等）</p>
+
+                <hr style="border: none; border-top: 1px solid var(--border-color); margin: 20px 0;">
+
+                <div id="provider-editor-section" style="display: none;">
+                    <h3 style="margin-bottom: 16px; font-size: 15px;">服务商设置</h3>
+                    
+                    <div class="form-group">
+                        <label for="provider-name">服务商名称</label>
+                        <input type="text" id="provider-name" placeholder="例如：阿里云百炼、OpenAI、Claude等">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="provider-api-key">API Key</label>
+                        <input type="password" id="provider-api-key" placeholder="输入你的API Key">
+                        <p class="form-hint">API Key将只保存在本地浏览器中，不会上传到任何服务器</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="provider-endpoint">API端点地址</label>
+                        <input type="text" id="provider-endpoint" placeholder="例如：https://api.openai.com/v1/chat/completions">
+                        <p class="form-hint">支持OpenAI兼容格式的API端点</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="provider-default-model">默认模型ID</label>
+                        <input type="text" id="provider-default-model" placeholder="例如：gpt-4、qwen-max等">
+                        <p class="form-hint">该服务商的默认使用模型</p>
+                    </div>
+
+                    <div class="form-group">
+                        <label>已保存的模型：</label>
+                        <div id="provider-models-list" class="saved-models"></div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="add-model-input">添加新模型</label>
+                        <div class="input-row">
+                            <input type="text" id="add-model-input" placeholder="输入模型ID，例如：gpt-4o">
+                            <button type="button" id="add-model-btn" class="btn btn-secondary">添加</button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <div class="input-row" style="gap: 12px;">
+                            <button type="button" id="test-provider-api-btn" class="btn btn-outline">🔍 测试连接</button>
+                            <button type="button" id="set-active-provider-btn" class="btn btn-outline">⭐ 设为当前使用</button>
+                            <button type="button" id="delete-provider-btn" class="btn btn-danger">🗑️ 删除服务商</button>
+                        </div>
+                        <div id="provider-test-result" class="test-result hidden"></div>
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label>已保存的模型：</label>
-                    <div id="saved-models-list" class="saved-models"></div>
-                </div>
+
+                <hr style="border: none; border-top: 1px solid var(--border-color); margin: 20px 0;">
+
                 <div class="form-group">
                     <label for="api-temperature">创意度 (温度)</label>
                     <div class="temperature-control">
                         <input type="range" id="api-temperature" min="0" max="1" step="0.1" value="0.7">
                         <span id="temperature-value">0.7</span>
                     </div>
-                </div>
-                <div class="form-group">
-                    <button type="button" id="test-api-btn" class="btn btn-outline">🔍 测试API连接</button>
-                    <div id="test-result" class="test-result hidden"></div>
+                    <p class="form-hint">值越低，输出越确定；值越高，输出越有创意</p>
                 </div>
             </div>
             <div class="modal-footer">
                 <button class="btn btn-secondary modal-cancel">取消</button>
                 <button id="save-api-btn" class="btn btn-primary">保存设置</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框：添加服务商 -->
+    <div id="add-provider-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>添加新服务商</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>快速选择预设服务商：</label>
+                    <div class="preset-providers" id="preset-providers">
+                        <div class="preset-provider" data-preset="aliyun">
+                            <div class="preset-name">阿里云百炼</div>
+                            <div class="preset-endpoint">dashscope.aliyuncs.com</div>
+                        </div>
+                        <div class="preset-provider" data-preset="openai">
+                            <div class="preset-name">OpenAI</div>
+                            <div class="preset-endpoint">api.openai.com</div>
+                        </div>
+                        <div class="preset-provider" data-preset="anthropic">
+                            <div class="preset-name">Anthropic Claude</div>
+                            <div class="preset-endpoint">api.anthropic.com</div>
+                        </div>
+                        <div class="preset-provider" data-preset="custom">
+                            <div class="preset-name">自定义</div>
+                            <div class="preset-endpoint">手动配置</div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="custom-provider-form" style="display: none;">
+                    <hr style="border: none; border-top: 1px solid var(--border-color); margin: 20px 0;">
+                    <div class="form-group">
+                        <label for="new-provider-name">服务商名称</label>
+                        <input type="text" id="new-provider-name" placeholder="例如：我的本地API">
+                    </div>
+                    <div class="form-group">
+                        <label for="new-provider-endpoint">API端点地址</label>
+                        <input type="text" id="new-provider-endpoint" placeholder="https://example.com/v1/chat/completions">
+                        <p class="form-hint">需要支持OpenAI兼容的API格式</p>
+                    </div>
+                    <div class="form-group">
+                        <label for="new-provider-models">默认模型（多个用逗号分隔）</label>
+                        <input type="text" id="new-provider-models" placeholder="例如：model-1,model-2">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="confirm-add-provider-btn" class="btn btn-primary">确认添加</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框：上传文本学习文风 -->
+    <div id="upload-text-modal" class="modal hidden">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h2>上传文本学习文风</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="style-name">文风名称</label>
+                    <input type="text" id="style-name-input" placeholder="例如：金庸武侠风格、东野圭吾推理风格">
+                </div>
+                
+                <div class="form-group">
+                    <label>上传文本文件</label>
+                    <div class="upload-area" id="style-upload-area">
+                        <div class="upload-placeholder">
+                            <p>📁 拖拽文件到此处</p>
+                            <p class="upload-hint">或点击选择文件</p>
+                            <p class="upload-info">支持 .txt, .md 格式，建议5000字以上</p>
+                        </div>
+                        <input type="file" id="style-file-input" accept=".txt,.md" style="display: none;">
+                    </div>
+                    <div id="selected-file-info" class="selected-file-info hidden">
+                        <span id="selected-file-name"></span>
+                        <button id="clear-selected-file" class="btn btn-secondary" style="padding: 4px 8px; font-size: 12px;">× 移除</button>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <label for="style-text-input">或直接粘贴文本</label>
+                    <textarea id="style-text-input" placeholder="粘贴小说文本内容，建议5000字以上..." style="min-height: 200px;"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="style-focus">学习重点（可选）</label>
+                    <select id="style-focus">
+                        <option value="all">综合分析（推荐）</option>
+                        <option value="narrative">叙事结构</option>
+                        <option value="dialogue">对话描写</option>
+                        <option value="description">环境描写</option>
+                        <option value="character">人物塑造</option>
+                    </select>
+                    <p class="form-hint">选择学习的重点方向，影响分析结果</p>
+                </div>
+                
+                <div class="form-group" id="style-learning-progress" style="display: none;">
+                    <label>分析进度</label>
+                    <div class="progress-bar">
+                        <div id="style-progress-fill" class="progress-fill" style="width: 0%;"></div>
+                    </div>
+                    <p id="style-progress-text" class="form-hint">正在分析文本...</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="start-learning-btn" class="btn btn-primary">开始学习</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 模态框：编辑文风 -->
+    <div id="edit-style-modal" class="modal hidden">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h2>编辑文风</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label for="edit-style-name">文风名称</label>
+                    <input type="text" id="edit-style-name" placeholder="文风名称">
+                </div>
+                
+                <div class="form-group">
+                    <label for="edit-style-description">文风简介</label>
+                    <textarea id="edit-style-description" placeholder="简要描述此文风的特点..." style="min-height: 80px;"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="edit-style-features">行文特点（每行一个）</label>
+                    <textarea id="edit-style-features" placeholder="例如：&#10;• 擅长使用短句制造紧张感&#10;• 多用比喻和拟人手法&#10;• 对话简洁有力" style="min-height: 120px;"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="edit-style-vocabulary">常用词汇（每行一个）</label>
+                    <textarea id="edit-style-vocabulary" placeholder="例如：&#10;• 蓦然回首&#10;• 灯火阑珊&#10;• 风华绝代" style="min-height: 80px;"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="edit-style-examples">示例片段</label>
+                    <textarea id="edit-style-examples" placeholder="粘贴能够体现此文风的典型片段..." style="min-height: 150px;"></textarea>
+                </div>
+                
+                <div class="form-group">
+                    <label for="edit-style-system-prompt">生成提示词</label>
+                    <textarea id="edit-style-system-prompt" placeholder="用于指导AI生成的系统提示词..." style="min-height: 150px;"></textarea>
+                    <p class="form-hint">此提示词将在生成正文时自动附加到系统提示中</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary modal-cancel">取消</button>
+                <button id="save-edit-style-btn" class="btn btn-primary">保存</button>
             </div>
         </div>
     </div>
@@ -440,6 +708,13 @@
                         <span class="word-count-option" data-count="8000">8000字</span>
                     </div>
                     <input type="number" id="chapter-word-count" min="500" max="20000" value="3000" placeholder="或输入自定义字数">
+                </div>
+                <div class="form-group">
+                    <label for="content-style-select">文风选择：</label>
+                    <select id="content-style-select">
+                        <option value="">不使用特定文风（默认）</option>
+                    </select>
+                    <p class="form-hint">选择已学习的文风，生成时会自动采用该文风的特点</p>
                 </div>
                 <div class="form-group">
                     <label for="chapter-content-ideas">补充要求（可选）：</label>

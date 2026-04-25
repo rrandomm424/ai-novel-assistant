@@ -8,15 +8,26 @@
 const STORAGE_KEYS = {
     NOVELS: 'ai_novel_assistant_novels',
     API_SETTINGS: 'ai_novel_assistant_api_settings',
-    CURRENT_NOVEL: 'ai_novel_assistant_current_novel'
+    CURRENT_NOVEL: 'ai_novel_assistant_current_novel',
+    WRITING_STYLES: 'ai_novel_assistant_writing_styles'
 };
 
 const DEFAULT_API_SETTINGS = {
-    apiKey: '',
-    model: 'qwen-max',
-    temperature: 0.7,
-    savedModels: ['qwen-max', 'qwen-plus', 'qwen-turbo']
+    providers: [
+        {
+            id: 'aliyun-bailian',
+            name: '阿里云百炼',
+            apiKey: '',
+            endpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+            models: ['qwen-max', 'qwen-plus', 'qwen-turbo'],
+            defaultModel: 'qwen-max'
+        }
+    ],
+    activeProviderId: 'aliyun-bailian',
+    temperature: 0.7
 };
+
+const DEFAULT_WRITING_STYLES = [];
 
 // 生成唯一ID
 function generateId() {
@@ -57,13 +68,43 @@ const Storage = {
 };
 
 // ==========================================
-// 2. API管理模块（百炼平台）
+// 2. API管理模块（多服务商支持）
 // ==========================================
 const APIManager = {
     settings: null,
 
     init() {
-        this.settings = Storage.get(STORAGE_KEYS.API_SETTINGS) || { ...DEFAULT_API_SETTINGS };
+        const savedSettings = Storage.get(STORAGE_KEYS.API_SETTINGS);
+        
+        if (savedSettings) {
+            if (savedSettings.providers) {
+                this.settings = savedSettings;
+            } else {
+                this.settings = this.migrateOldSettings(savedSettings);
+            }
+        } else {
+            this.settings = JSON.parse(JSON.stringify(DEFAULT_API_SETTINGS));
+        }
+    },
+
+    migrateOldSettings(oldSettings) {
+        const newSettings = JSON.parse(JSON.stringify(DEFAULT_API_SETTINGS));
+        
+        if (oldSettings.apiKey) {
+            newSettings.providers[0].apiKey = oldSettings.apiKey;
+        }
+        if (oldSettings.model) {
+            newSettings.providers[0].defaultModel = oldSettings.model;
+        }
+        if (oldSettings.temperature) {
+            newSettings.temperature = oldSettings.temperature;
+        }
+        if (oldSettings.savedModels && Array.isArray(oldSettings.savedModels)) {
+            newSettings.providers[0].models = oldSettings.savedModels;
+        }
+        
+        Storage.set(STORAGE_KEYS.API_SETTINGS, newSettings);
+        return newSettings;
     },
 
     saveSettings(settings) {
@@ -75,40 +116,144 @@ const APIManager = {
         return { ...this.settings };
     },
 
-    hasApiKey() {
-        return this.settings.apiKey && this.settings.apiKey.trim().length > 0;
+    getProviders() {
+        return this.settings.providers || [];
     },
 
-    getSavedModels() {
-        return this.settings.savedModels || DEFAULT_API_SETTINGS.savedModels;
+    getActiveProvider() {
+        const providers = this.getProviders();
+        return providers.find(p => p.id === this.settings.activeProviderId) || providers[0] || null;
     },
 
-    addSavedModel(modelId) {
+    setActiveProvider(providerId) {
+        const providers = this.getProviders();
+        const provider = providers.find(p => p.id === providerId);
+        if (provider) {
+            this.settings.activeProviderId = providerId;
+            this.saveSettings({ activeProviderId: providerId });
+            return true;
+        }
+        return false;
+    },
+
+    addProvider(providerData) {
+        const provider = {
+            id: 'provider-' + generateId(),
+            name: providerData.name || '新服务商',
+            apiKey: providerData.apiKey || '',
+            endpoint: providerData.endpoint || '',
+            models: providerData.models || [],
+            defaultModel: providerData.defaultModel || ''
+        };
+        
+        if (!this.settings.providers) {
+            this.settings.providers = [];
+        }
+        this.settings.providers.push(provider);
+        this.saveSettings({ providers: this.settings.providers });
+        
+        return provider;
+    },
+
+    updateProvider(providerId, updates) {
+        const index = this.settings.providers.findIndex(p => p.id === providerId);
+        if (index !== -1) {
+            this.settings.providers[index] = {
+                ...this.settings.providers[index],
+                ...updates
+            };
+            this.saveSettings({ providers: this.settings.providers });
+            return true;
+        }
+        return false;
+    },
+
+    deleteProvider(providerId) {
+        const providers = this.getProviders();
+        if (providers.length <= 1) {
+            return { success: false, message: '至少需要保留一个服务商' };
+        }
+        
+        const index = providers.findIndex(p => p.id === providerId);
+        if (index !== -1) {
+            providers.splice(index, 1);
+            
+            if (this.settings.activeProviderId === providerId) {
+                this.settings.activeProviderId = providers[0].id;
+            }
+            
+            this.saveSettings({ 
+                providers: providers, 
+                activeProviderId: this.settings.activeProviderId 
+            });
+            return { success: true };
+        }
+        return { success: false, message: '服务商不存在' };
+    },
+
+    addModelToProvider(providerId, modelId) {
         if (!modelId || !modelId.trim()) return false;
         
         const trimmedModelId = modelId.trim();
-        const savedModels = this.getSavedModels();
+        const provider = this.settings.providers.find(p => p.id === providerId);
         
-        if (!savedModels.includes(trimmedModelId)) {
-            savedModels.unshift(trimmedModelId);
-            this.saveSettings({ savedModels: savedModels });
-            return true;
+        if (provider) {
+            if (!provider.models) {
+                provider.models = [];
+            }
+            if (!provider.models.includes(trimmedModelId)) {
+                provider.models.unshift(trimmedModelId);
+                if (!provider.defaultModel) {
+                    provider.defaultModel = trimmedModelId;
+                }
+                this.saveSettings({ providers: this.settings.providers });
+                return true;
+            }
         }
         return false;
     },
 
-    removeSavedModel(modelId) {
-        const savedModels = this.getSavedModels();
-        const index = savedModels.indexOf(modelId);
-        if (index !== -1) {
-            savedModels.splice(index, 1);
-            this.saveSettings({ savedModels: savedModels });
-            return true;
+    removeModelFromProvider(providerId, modelId) {
+        const provider = this.settings.providers.find(p => p.id === providerId);
+        
+        if (provider && provider.models) {
+            const index = provider.models.indexOf(modelId);
+            if (index !== -1) {
+                provider.models.splice(index, 1);
+                
+                if (provider.defaultModel === modelId) {
+                    provider.defaultModel = provider.models[0] || '';
+                }
+                
+                this.saveSettings({ providers: this.settings.providers });
+                return true;
+            }
         }
         return false;
     },
 
-    async testConnection(apiKey, modelId) {
+    hasApiKey() {
+        const provider = this.getActiveProvider();
+        return provider && provider.apiKey && provider.apiKey.trim().length > 0;
+    },
+
+    getSavedModels(providerId = null) {
+        const provider = providerId 
+            ? this.settings.providers.find(p => p.id === providerId)
+            : this.getActiveProvider();
+        
+        return provider ? (provider.models || []) : [];
+    },
+
+    getDefaultModel(providerId = null) {
+        const provider = providerId 
+            ? this.settings.providers.find(p => p.id === providerId)
+            : this.getActiveProvider();
+        
+        return provider ? (provider.defaultModel || '') : '';
+    },
+
+    async testConnection(providerId, apiKey, modelId, endpoint) {
         if (!apiKey || !apiKey.trim()) {
             return { success: false, message: '请输入API Key' };
         }
@@ -117,7 +262,11 @@ const APIManager = {
             return { success: false, message: '请输入模型ID' };
         }
 
-        const url = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+        if (!endpoint || !endpoint.trim()) {
+            return { success: false, message: '请输入API端点地址' };
+        }
+
+        const url = endpoint.trim();
         
         const requestBody = {
             model: modelId.trim(),
@@ -149,7 +298,6 @@ const APIManager = {
                         }
                     }
                 } catch (e) {
-                    // 解析错误时保持原始消息
                 }
                 return { success: false, message: errorMessage };
             }
@@ -175,14 +323,25 @@ const APIManager = {
     },
 
     async callAPI(messages, options = {}) {
-        if (!this.hasApiKey()) {
+        const provider = this.getActiveProvider();
+        
+        if (!provider) {
+            throw new Error('没有可用的API服务商');
+        }
+
+        if (!provider.apiKey || !provider.apiKey.trim()) {
             throw new Error('API Key未设置，请先在设置中配置API Key');
         }
 
-        const url = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+        if (!provider.endpoint || !provider.endpoint.trim()) {
+            throw new Error('API端点未设置');
+        }
+
+        const url = provider.endpoint;
+        const model = options.model || provider.defaultModel;
         
         const requestBody = {
-            model: options.model || this.settings.model,
+            model: model,
             messages: messages,
             temperature: options.temperature || this.settings.temperature,
             stream: options.stream || false
@@ -193,7 +352,7 @@ const APIManager = {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${this.settings.apiKey}`
+                    'Authorization': `Bearer ${provider.apiKey}`
                 },
                 body: JSON.stringify(requestBody)
             });
@@ -212,14 +371,25 @@ const APIManager = {
     },
 
     async callAPIStream(messages, onChunk, options = {}) {
-        if (!this.hasApiKey()) {
+        const provider = this.getActiveProvider();
+        
+        if (!provider) {
+            throw new Error('没有可用的API服务商');
+        }
+
+        if (!provider.apiKey || !provider.apiKey.trim()) {
             throw new Error('API Key未设置，请先在设置中配置API Key');
         }
 
-        const url = 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions';
+        if (!provider.endpoint || !provider.endpoint.trim()) {
+            throw new Error('API端点未设置');
+        }
+
+        const url = provider.endpoint;
+        const model = options.model || provider.defaultModel;
         
         const requestBody = {
-            model: options.model || this.settings.model,
+            model: model,
             messages: messages,
             temperature: options.temperature || this.settings.temperature,
             stream: true,
@@ -233,7 +403,7 @@ const APIManager = {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${this.settings.apiKey}`
+                    'Authorization': `Bearer ${provider.apiKey}`
                 },
                 body: JSON.stringify(requestBody)
             });
@@ -269,7 +439,6 @@ const APIManager = {
                                 }
                             }
                         } catch (e) {
-                            // 忽略解析错误
                         }
                     }
                 }
@@ -282,7 +451,174 @@ const APIManager = {
 };
 
 // ==========================================
-// 3. 小说管理模块
+// 3. 文风管理模块
+// ==========================================
+const WritingStyleManager = {
+    styles: [],
+    
+    init() {
+        const savedStyles = Storage.get(STORAGE_KEYS.WRITING_STYLES);
+        this.styles = savedStyles || [...DEFAULT_WRITING_STYLES];
+        this.save();
+    },
+    
+    save() {
+        Storage.set(STORAGE_KEYS.WRITING_STYLES, this.styles);
+    },
+    
+    getAll() {
+        return this.styles;
+    },
+    
+    getById(styleId) {
+        return this.styles.find(s => s.id === styleId);
+    },
+    
+    add(styleData) {
+        const style = {
+            id: generateId(),
+            name: styleData.name || '未命名文风',
+            description: styleData.description || '',
+            features: styleData.features || [],
+            vocabulary: styleData.vocabulary || [],
+            examples: styleData.examples || [],
+            systemPrompt: styleData.systemPrompt || '',
+            focus: styleData.focus || 'all',
+            sourceText: styleData.sourceText || '',
+            createdAt: Date.now(),
+            updatedAt: Date.now()
+        };
+        
+        this.styles.push(style);
+        this.save();
+        return style;
+    },
+    
+    update(styleId, updates) {
+        const index = this.styles.findIndex(s => s.id === styleId);
+        if (index === -1) return false;
+        
+        this.styles[index] = {
+            ...this.styles[index],
+            ...updates,
+            updatedAt: Date.now()
+        };
+        
+        this.save();
+        return true;
+    },
+    
+    delete(styleId) {
+        const index = this.styles.findIndex(s => s.id === styleId);
+        if (index === -1) return false;
+        
+        this.styles.splice(index, 1);
+        this.save();
+        return true;
+    },
+    
+    generateSystemPrompt(style) {
+        let prompt = `你是一位专业的小说作家，精通各种写作风格。请严格按照以下文风特点进行创作：
+
+【文风名称】${style.name}
+
+【文风简介】
+${style.description}
+
+【行文特点】
+${style.features.map((f, i) => `${i + 1}. ${f}`).join('\n')}
+
+【常用词汇】
+${style.vocabulary.map((v, i) => `${i + 1}. ${v}`).join('\n')}
+
+【示例片段】
+${style.examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
+
+【创作要求】
+1. 严格遵循上述文风特点进行创作
+2. 使用与示例片段相似的语气和表达
+3. 保持行文的一致性和流畅性
+4. 注重细节描写和情感表达`;
+
+        return prompt;
+    },
+    
+    async analyzeText(text, options = {}) {
+        const { name = '未命名文风', focus = 'all' } = options;
+        
+        const focusPrompt = {
+            all: '全面分析文本的叙事结构、对话描写、环境描写、人物塑造等方面',
+            narrative: '重点分析文本的叙事结构、节奏控制、情节推进方式',
+            dialogue: '重点分析文本的对话风格、语气特点、人物语言特色',
+            description: '重点分析文本的环境描写、景物刻画、氛围营造方式',
+            character: '重点分析文本的人物塑造、性格描写、心理刻画方式'
+        };
+        
+        const prompt = `请作为一位专业的文学评论家，详细分析以下小说文本的文风特点。${focusPrompt[focus] || focusPrompt.all}。
+
+要求以JSON格式输出分析结果，包含以下字段：
+1. description: 文风简介（100-200字的简要描述）
+2. features: 行文特点数组（5-8个特点，每个特点一句话描述）
+3. vocabulary: 常用词汇数组（8-15个具有代表性的词汇或短语）
+4. examples: 示例片段数组（从文本中提取2-3个最能体现该文风的片段，每个片段100-200字）
+
+注意：
+- 所有分析必须基于提供的文本内容
+- 提取的示例片段必须是原文中的连续段落
+- 常用词汇应该是该文风具有代表性的、反复出现的词汇
+- 行文特点要具体、可操作，而不是模糊的描述
+
+【待分析文本】
+${text.substring(0, 15000)}
+
+请直接输出JSON格式，不要包含其他文字。`;
+
+        const response = await APIManager.callAPI([
+            { role: 'user', content: prompt }
+        ]);
+        
+        try {
+            let jsonStr = response.trim();
+            
+            if (jsonStr.startsWith('```json')) {
+                jsonStr = jsonStr.slice(7);
+            }
+            if (jsonStr.startsWith('```')) {
+                jsonStr = jsonStr.slice(3);
+            }
+            if (jsonStr.endsWith('```')) {
+                jsonStr = jsonStr.slice(0, -3);
+            }
+            
+            jsonStr = jsonStr.trim();
+            
+            const analysis = JSON.parse(jsonStr);
+            
+            const styleData = {
+                name: name,
+                description: analysis.description || '',
+                features: analysis.features || [],
+                vocabulary: analysis.vocabulary || [],
+                examples: analysis.examples || [],
+                focus: focus,
+                sourceText: text
+            };
+            
+            styleData.systemPrompt = this.generateSystemPrompt(styleData);
+            
+            return styleData;
+            
+        } catch (e) {
+            console.error('解析文风分析结果失败:', e);
+            console.log('原始响应:', response);
+            
+            throw new Error('无法解析AI返回的分析结果，请重试或手动编辑文风。');
+        }
+    }
+};
+
+// ==========================================
+// 4. 小说管理模块
 // ==========================================
 const NovelManager = {
     novels: [],
@@ -733,22 +1069,20 @@ const UIController = {
     },
 
     cacheElements() {
-        // 主界面元素
+        this.selectedProviderId = null;
+        this.selectedPreset = null;
+        
         this.elements = {
-            // 侧边栏
             novelsContainer: document.getElementById('novels-container'),
             newNovelBtn: document.getElementById('new-novel-btn'),
             apiSettingsBtn: document.getElementById('api-settings-btn'),
             
-            // 主内容区
             noNovelSelected: document.getElementById('no-novel-selected'),
             novelWorkspace: document.getElementById('novel-workspace'),
             
-            // 标签页
             tabs: document.querySelectorAll('.tab'),
             panels: document.querySelectorAll('.panel'),
             
-            // 对话面板
             messagesContainer: document.getElementById('messages-container'),
             userInput: document.getElementById('user-input'),
             sendBtn: document.getElementById('send-btn'),
@@ -756,19 +1090,16 @@ const UIController = {
             insertCharacterBtn: document.getElementById('insert-character-btn'),
             regenerateBtn: document.getElementById('regenerate-btn'),
             
-            // 大纲面板
             outlineContent: document.getElementById('outline-content'),
             outlineMarkdownPreview: document.getElementById('outline-markdown-preview'),
             generateOutlineBtn: document.getElementById('generate-outline-btn'),
             importOutlineBtn: document.getElementById('import-outline-btn'),
             clearOutlineBtn: document.getElementById('clear-outline-btn'),
             
-            // 人物面板
             charactersList: document.getElementById('characters-list'),
             newCharacterBtn: document.getElementById('new-character-btn'),
             generateCharacterBtn: document.getElementById('generate-character-btn'),
             
-            // 编辑器面板
             editorContent: document.getElementById('editor-content'),
             markdownPreview: document.getElementById('markdown-preview'),
             plainTextView: document.getElementById('plain-text-view'),
@@ -778,11 +1109,9 @@ const UIController = {
             exportMarkdownBtn: document.getElementById('export-markdown-btn'),
             exportPlainBtn: document.getElementById('export-plain-btn'),
             
-            // 工作台操作按钮
             saveNovelBtn: document.getElementById('save-novel-btn'),
             exportNovelBtn: document.getElementById('export-novel-btn'),
             
-            // 模态框
             newNovelModal: document.getElementById('new-novel-modal'),
             apiSettingsModal: document.getElementById('api-settings-modal'),
             generateOutlineModal: document.getElementById('generate-outline-modal'),
@@ -790,14 +1119,13 @@ const UIController = {
             modifySegmentModal: document.getElementById('modify-segment-modal'),
             importOutlineModal: document.getElementById('import-outline-modal'),
             generateCharacterModal: document.getElementById('generate-character-modal'),
+            addProviderModal: document.getElementById('add-provider-modal'),
             
-            // 新建小说表单
             novelTitle: document.getElementById('novel-title'),
             novelGenre: document.getElementById('novel-genre'),
             novelDescription: document.getElementById('novel-description'),
             createNovelBtn: document.getElementById('create-novel-btn'),
             
-            // API设置表单
             apiKey: document.getElementById('api-key'),
             apiModel: document.getElementById('api-model'),
             apiTemperature: document.getElementById('api-temperature'),
@@ -807,12 +1135,33 @@ const UIController = {
             testResult: document.getElementById('test-result'),
             savedModelsList: document.getElementById('saved-models-list'),
             
-            // 生成大纲表单
+            providersList: document.getElementById('providers-list'),
+            addProviderBtn: document.getElementById('add-provider-btn'),
+            providerEditorSection: document.getElementById('provider-editor-section'),
+            
+            providerName: document.getElementById('provider-name'),
+            providerApiKey: document.getElementById('provider-api-key'),
+            providerEndpoint: document.getElementById('provider-endpoint'),
+            providerDefaultModel: document.getElementById('provider-default-model'),
+            providerModelsList: document.getElementById('provider-models-list'),
+            addModelInput: document.getElementById('add-model-input'),
+            addModelBtn: document.getElementById('add-model-btn'),
+            testProviderApiBtn: document.getElementById('test-provider-api-btn'),
+            setActiveProviderBtn: document.getElementById('set-active-provider-btn'),
+            deleteProviderBtn: document.getElementById('delete-provider-btn'),
+            providerTestResult: document.getElementById('provider-test-result'),
+            
+            presetProviders: document.getElementById('preset-providers'),
+            customProviderForm: document.getElementById('custom-provider-form'),
+            newProviderName: document.getElementById('new-provider-name'),
+            newProviderEndpoint: document.getElementById('new-provider-endpoint'),
+            newProviderModels: document.getElementById('new-provider-models'),
+            confirmAddProviderBtn: document.getElementById('confirm-add-provider-btn'),
+            
             outlinePrompt: document.getElementById('outline-prompt'),
             outlineChapters: document.getElementById('outline-chapters'),
             confirmGenerateOutlineBtn: document.getElementById('confirm-generate-outline-btn'),
             
-            // 人物编辑表单
             charName: document.getElementById('char-name'),
             charRole: document.getElementById('char-role'),
             charGender: document.getElementById('char-gender'),
@@ -825,22 +1174,18 @@ const UIController = {
             addCustomFieldBtn: document.getElementById('add-custom-field-btn'),
             saveCharacterBtn: document.getElementById('save-character-btn'),
             
-            // 选段修改表单
             selectedTextPreview: document.getElementById('selected-text-preview'),
             modifyPrompt: document.getElementById('modify-prompt'),
             modifyStyle: document.getElementById('modify-style'),
             confirmModifyBtn: document.getElementById('confirm-modify-btn'),
             
-            // 导入大纲表单
             importOutlineText: document.getElementById('import-outline-text'),
             confirmImportOutlineBtn: document.getElementById('confirm-import-outline-btn'),
             
-            // 生成人物表单
             genCharPrompt: document.getElementById('gen-char-prompt'),
             genCharCount: document.getElementById('gen-char-count'),
             confirmGenCharBtn: document.getElementById('confirm-gen-char-btn'),
             
-            // 细纲相关
             parseChaptersBtn: document.getElementById('parse-chapters-btn'),
             manualAddChapterBtn: document.getElementById('manual-add-chapter-btn'),
             viewOutlineForManualBtn: document.getElementById('view-outline-for-manual-btn'),
@@ -851,33 +1196,72 @@ const UIController = {
             chapterOutlineIdeas: document.getElementById('chapter-outline-ideas'),
             confirmGenerateChapterOutlineBtn: document.getElementById('confirm-generate-chapter-outline-btn'),
             
-            // 手动添加章节模态框
             manualAddChapterModal: document.getElementById('manual-add-chapter-modal'),
             manualChapterNumber: document.getElementById('manual-chapter-number'),
             manualChapterTitle: document.getElementById('manual-chapter-title'),
             manualChapterSummary: document.getElementById('manual-chapter-summary'),
             confirmManualAddChapterBtn: document.getElementById('confirm-manual-add-chapter-btn'),
             
-            // 查看大纲内容模态框（用于手动复制）
             viewOutlineForManualModal: document.getElementById('view-outline-for-manual-modal'),
             outlineForManualCopy: document.getElementById('outline-for-manual-copy'),
             copyAllOutlineBtn: document.getElementById('copy-all-outline-btn'),
             
-            // 查看/编辑细纲模态框
             viewChapterOutlineModal: document.getElementById('view-chapter-outline-modal'),
             chapterOutlineTitle: document.getElementById('chapter-outline-title'),
             chapterOutlineContent: document.getElementById('chapter-outline-content'),
             saveChapterOutlineBtn: document.getElementById('save-chapter-outline-btn'),
             generateContentFromOutlineBtn: document.getElementById('generate-content-from-outline-btn'),
             
-            // 从细纲生成正文
             generateChapterContentBtn: document.getElementById('generate-chapter-content-btn'),
             generateChapterContentModal: document.getElementById('generate-chapter-content-modal'),
             contentChapterOutlineSelect: document.getElementById('content-chapter-outline-select'),
             chapterWordCount: document.getElementById('chapter-word-count'),
             chapterContentIdeas: document.getElementById('chapter-content-ideas'),
-            confirmGenerateChapterContentBtn: document.getElementById('confirm-generate-chapter-content-btn')
+            confirmGenerateChapterContentBtn: document.getElementById('confirm-generate-chapter-content-btn'),
+            contentStyleSelect: document.getElementById('content-style-select'),
+            
+            uploadTextBtn: document.getElementById('upload-text-btn'),
+            learnFromNovelBtn: document.getElementById('learn-from-novel-btn'),
+            writingStylesList: document.getElementById('writing-styles-list'),
+            writingStyleDetails: document.getElementById('writing-style-details'),
+            noStyleSelected: document.getElementById('no-style-selected'),
+            
+            styleName: document.getElementById('style-name'),
+            styleDescription: document.getElementById('style-description'),
+            styleFeatures: document.getElementById('style-features'),
+            styleVocabulary: document.getElementById('style-vocabulary'),
+            styleExamples: document.getElementById('style-examples'),
+            styleSystemPrompt: document.getElementById('style-system-prompt'),
+            editStyleBtn: document.getElementById('edit-style-btn'),
+            deleteStyleBtn: document.getElementById('delete-style-btn'),
+            copyPromptBtn: document.getElementById('copy-prompt-btn'),
+            
+            uploadTextModal: document.getElementById('upload-text-modal'),
+            styleNameInput: document.getElementById('style-name-input'),
+            styleUploadArea: document.getElementById('style-upload-area'),
+            styleFileInput: document.getElementById('style-file-input'),
+            styleTextInput: document.getElementById('style-text-input'),
+            styleFocus: document.getElementById('style-focus'),
+            styleLearningProgress: document.getElementById('style-learning-progress'),
+            styleProgressFill: document.getElementById('style-progress-fill'),
+            styleProgressText: document.getElementById('style-progress-text'),
+            selectedFileInfo: document.getElementById('selected-file-info'),
+            selectedFileName: document.getElementById('selected-file-name'),
+            clearSelectedFile: document.getElementById('clear-selected-file'),
+            startLearningBtn: document.getElementById('start-learning-btn'),
+            
+            editStyleModal: document.getElementById('edit-style-modal'),
+            editStyleName: document.getElementById('edit-style-name'),
+            editStyleDescription: document.getElementById('edit-style-description'),
+            editStyleFeatures: document.getElementById('edit-style-features'),
+            editStyleVocabulary: document.getElementById('edit-style-vocabulary'),
+            editStyleExamples: document.getElementById('edit-style-examples'),
+            editStyleSystemPrompt: document.getElementById('edit-style-system-prompt'),
+            saveEditStyleBtn: document.getElementById('save-edit-style-btn')
         };
+        
+        this.currentSelectedStyleId = null;
+        this.uploadedFile = null;
     },
 
     bindEvents() {
@@ -936,12 +1320,29 @@ const UIController = {
         // 新建小说表单
         this.elements.createNovelBtn.addEventListener('click', () => this.createNewNovel());
         
-        // API设置表单
         this.elements.apiTemperature.addEventListener('input', (e) => {
             this.elements.temperatureValue.textContent = e.target.value;
         });
         this.elements.saveApiBtn.addEventListener('click', () => this.saveApiSettings());
-        this.elements.testApiBtn.addEventListener('click', () => this.testApiConnection());
+        
+        if (this.elements.addProviderBtn) {
+            this.elements.addProviderBtn.addEventListener('click', () => this.openAddProviderModal());
+        }
+        if (this.elements.addModelBtn) {
+            this.elements.addModelBtn.addEventListener('click', () => this.addModelToCurrentProvider());
+        }
+        if (this.elements.testProviderApiBtn) {
+            this.elements.testProviderApiBtn.addEventListener('click', () => this.testCurrentProvider());
+        }
+        if (this.elements.setActiveProviderBtn) {
+            this.elements.setActiveProviderBtn.addEventListener('click', () => this.setCurrentProviderAsActive());
+        }
+        if (this.elements.deleteProviderBtn) {
+            this.elements.deleteProviderBtn.addEventListener('click', () => this.deleteCurrentProvider());
+        }
+        if (this.elements.confirmAddProviderBtn) {
+            this.elements.confirmAddProviderBtn.addEventListener('click', () => this.confirmAddProvider());
+        }
         
         this.elements.apiSettingsBtn.addEventListener('click', () => {
             this.loadApiSettings();
@@ -1006,6 +1407,75 @@ const UIController = {
         // 从细纲生成正文
         this.elements.generateChapterContentBtn.addEventListener('click', () => this.openGenerateChapterContentModal());
         this.elements.confirmGenerateChapterContentBtn.addEventListener('click', () => this.generateChapterContentFromOutline());
+        
+        // 文风学习相关事件
+        if (this.elements.uploadTextBtn) {
+            this.elements.uploadTextBtn.addEventListener('click', () => this.openUploadTextModal());
+        }
+        if (this.elements.learnFromNovelBtn) {
+            this.elements.learnFromNovelBtn.addEventListener('click', () => this.learnFromCurrentNovel());
+        }
+        
+        if (this.elements.styleUploadArea) {
+            this.elements.styleUploadArea.addEventListener('click', () => {
+                if (this.elements.styleFileInput) {
+                    this.elements.styleFileInput.click();
+                }
+            });
+            
+            this.elements.styleUploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                this.elements.styleUploadArea.classList.add('dragover');
+            });
+            
+            this.elements.styleUploadArea.addEventListener('dragleave', () => {
+                this.elements.styleUploadArea.classList.remove('dragover');
+            });
+            
+            this.elements.styleUploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                this.elements.styleUploadArea.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                if (files.length > 0) {
+                    this.handleStyleFileSelect(files[0]);
+                }
+            });
+        }
+        
+        if (this.elements.styleFileInput) {
+            this.elements.styleFileInput.addEventListener('change', (e) => {
+                const files = e.target.files;
+                if (files.length > 0) {
+                    this.handleStyleFileSelect(files[0]);
+                }
+            });
+        }
+        
+        if (this.elements.clearSelectedFile) {
+            this.elements.clearSelectedFile.addEventListener('click', () => {
+                this.clearSelectedFile();
+            });
+        }
+        
+        if (this.elements.startLearningBtn) {
+            this.elements.startLearningBtn.addEventListener('click', () => this.startStyleLearning());
+        }
+        
+        if (this.elements.editStyleBtn) {
+            this.elements.editStyleBtn.addEventListener('click', () => this.openEditStyleModal());
+        }
+        
+        if (this.elements.deleteStyleBtn) {
+            this.elements.deleteStyleBtn.addEventListener('click', () => this.deleteCurrentStyle());
+        }
+        
+        if (this.elements.copyPromptBtn) {
+            this.elements.copyPromptBtn.addEventListener('click', () => this.copyStylePromptToClipboard());
+        }
+        
+        if (this.elements.saveEditStyleBtn) {
+            this.elements.saveEditStyleBtn.addEventListener('click', () => this.saveEditedStyle());
+        }
         
         // 字数选择选项
         document.addEventListener('click', (e) => {
@@ -2589,6 +3059,12 @@ const UIController = {
         
         const wordCount = parseInt(this.elements.chapterWordCount.value) || 3000;
         const additionalIdeas = this.elements.chapterContentIdeas.value.trim();
+        const styleId = this.elements.contentStyleSelect ? this.elements.contentStyleSelect.value : '';
+        
+        let style = null;
+        if (styleId) {
+            style = WritingStyleManager.getById(styleId);
+        }
         
         this.closeModal(this.elements.generateChapterContentModal);
         
@@ -2598,16 +3074,22 @@ const UIController = {
                 prompt += `\n\n用户补充要求：${additionalIdeas}`;
             }
             
-            const messages = [
-                { role: 'user', content: prompt }
-            ];
+            let messages = [];
+            
+            if (style && style.systemPrompt) {
+                messages.push({ role: 'system', content: style.systemPrompt });
+            }
+            
+            messages.push({ role: 'user', content: prompt });
             
             this.switchTab(Array.from(this.elements.tabs).find(t => t.dataset.tab === 'editor'));
+            
+            let styleInfo = style ? `（使用文风：${style.name}）` : '';
             
             this.elements.editorContent.innerHTML = `
                 <div style="text-align: center; padding: 40px; color: var(--text-muted);">
                     <span class="loading"></span>
-                    <p style="margin-top: 16px;">正在生成第${chapter.chapterNumber}章正文，预计${wordCount}字...</p>
+                    <p style="margin-top: 16px;">正在生成第${chapter.chapterNumber}章正文${styleInfo}，预计${wordCount}字...</p>
                     <p style="font-size: 12px; margin-top: 8px;">请稍候，这可能需要一些时间...</p>
                 </div>
             `;
@@ -3530,96 +4012,790 @@ const UIController = {
     // ==========================================
     loadApiSettings() {
         const settings = APIManager.getSettings();
-        this.elements.apiKey.value = settings.apiKey || '';
-        this.elements.apiModel.value = settings.model || 'qwen-max';
         this.elements.apiTemperature.value = settings.temperature || 0.7;
         this.elements.temperatureValue.textContent = settings.temperature || 0.7;
         
-        this.elements.testResult.classList.add('hidden');
+        this.selectedProviderId = null;
         
-        this.renderSavedModels();
+        if (this.elements.providerEditorSection) {
+            this.elements.providerEditorSection.style.display = 'none';
+        }
+        
+        this.renderProviders();
     },
 
-    renderSavedModels() {
-        const savedModels = APIManager.getSavedModels();
+    renderProviders() {
+        const providers = APIManager.getProviders();
+        const activeProviderId = APIManager.settings.activeProviderId;
         
-        if (!savedModels || savedModels.length === 0) {
-            this.elements.savedModelsList.innerHTML = '<span style="color: var(--text-muted); font-size: 13px;">暂无保存的模型</span>';
+        if (!providers || providers.length === 0) {
+            this.elements.providersList.innerHTML = `
+                <div class="empty-list" style="padding: 20px; text-align: center;">
+                    <p>还没有添加服务商</p>
+                    <p style="font-size: 12px; color: var(--text-muted);">点击下方按钮添加</p>
+                </div>
+            `;
             return;
         }
         
-        this.elements.savedModelsList.innerHTML = savedModels.map(model => `
+        this.elements.providersList.innerHTML = providers.map(provider => {
+            const isActive = provider.id === activeProviderId;
+            const hasApiKey = provider.apiKey && provider.apiKey.trim().length > 0;
+            
+            return `
+            <div class="provider-card ${isActive ? 'active' : ''}" data-id="${this.escapeHtml(provider.id)}">
+                <div class="provider-info">
+                    <div class="provider-name">
+                        ${this.escapeHtml(provider.name)}
+                        ${isActive ? '<span class="provider-badge">当前使用</span>' : ''}
+                    </div>
+                    <div class="provider-status">
+                        ${hasApiKey ? '✓ 已配置API Key' : '⚠ 未配置API Key'}
+                        ${provider.defaultModel ? ` | 模型: ${this.escapeHtml(provider.defaultModel)}` : ''}
+                    </div>
+                </div>
+            </div>
+            `;
+        }).join('');
+        
+        this.elements.providersList.querySelectorAll('.provider-card').forEach(card => {
+            card.addEventListener('click', () => {
+                this.selectProvider(card.dataset.id);
+            });
+        });
+    },
+
+    selectProvider(providerId) {
+        const providers = APIManager.getProviders();
+        const provider = providers.find(p => p.id === providerId);
+        
+        if (!provider) return;
+        
+        this.selectedProviderId = providerId;
+        
+        this.elements.providersList.querySelectorAll('.provider-card').forEach(card => {
+            card.classList.remove('active');
+            if (card.dataset.id === providerId) {
+                card.classList.add('active');
+            }
+        });
+        
+        if (this.elements.providerEditorSection) {
+            this.elements.providerEditorSection.style.display = 'block';
+        }
+        
+        this.elements.providerName.value = provider.name || '';
+        this.elements.providerApiKey.value = provider.apiKey || '';
+        this.elements.providerEndpoint.value = provider.endpoint || '';
+        this.elements.providerDefaultModel.value = provider.defaultModel || '';
+        
+        this.elements.providerTestResult.classList.add('hidden');
+        
+        this.renderProviderModels(providerId);
+    },
+
+    renderProviderModels(providerId) {
+        const models = APIManager.getSavedModels(providerId);
+        
+        if (!models || models.length === 0) {
+            this.elements.providerModelsList.innerHTML = '<span style="color: var(--text-muted); font-size: 13px;">暂无保存的模型</span>';
+            return;
+        }
+        
+        this.elements.providerModelsList.innerHTML = models.map(model => `
             <span class="saved-model-tag" data-model="${this.escapeHtml(model)}">
                 ${this.escapeHtml(model)}
                 <span class="remove" data-model="${this.escapeHtml(model)}">&times;</span>
             </span>
         `).join('');
         
-        this.elements.savedModelsList.querySelectorAll('.saved-model-tag').forEach(tag => {
+        this.elements.providerModelsList.querySelectorAll('.saved-model-tag').forEach(tag => {
             tag.addEventListener('click', (e) => {
                 if (e.target.classList.contains('remove')) {
                     return;
                 }
                 const model = tag.dataset.model;
-                this.elements.apiModel.value = model;
+                this.elements.providerDefaultModel.value = model;
             });
         });
         
-        this.elements.savedModelsList.querySelectorAll('.saved-model-tag .remove').forEach(removeBtn => {
+        this.elements.providerModelsList.querySelectorAll('.saved-model-tag .remove').forEach(removeBtn => {
             removeBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 const model = removeBtn.dataset.model;
                 if (confirm(`确定要删除模型 "${model}" 吗？`)) {
-                    APIManager.removeSavedModel(model);
-                    this.renderSavedModels();
+                    APIManager.removeModelFromProvider(this.selectedProviderId, model);
+                    this.renderProviderModels(this.selectedProviderId);
                 }
             });
         });
     },
 
-    async testApiConnection() {
-        const apiKey = this.elements.apiKey.value.trim();
-        const modelId = this.elements.apiModel.value.trim();
+    openAddProviderModal() {
+        this.selectedPreset = null;
         
-        this.elements.testResult.className = 'test-result loading';
-        this.elements.testResult.classList.remove('hidden');
-        this.elements.testResult.innerHTML = '<span class="test-result-icon">⏳</span>正在测试连接...';
+        if (this.elements.presetProviders) {
+            this.elements.presetProviders.querySelectorAll('.preset-provider').forEach(preset => {
+                preset.classList.remove('selected');
+            });
+        }
         
-        const result = await APIManager.testConnection(apiKey, modelId);
+        if (this.elements.customProviderForm) {
+            this.elements.customProviderForm.style.display = 'none';
+        }
         
-        if (result.success) {
-            this.elements.testResult.className = 'test-result success';
-            this.elements.testResult.innerHTML = `<span class="test-result-icon">✅</span>${result.message}`;
-            
-            if (modelId) {
-                APIManager.addSavedModel(modelId);
-                this.renderSavedModels();
+        this.elements.newProviderName.value = '';
+        this.elements.newProviderEndpoint.value = '';
+        this.elements.newProviderModels.value = '';
+        
+        if (this.elements.presetProviders) {
+            this.elements.presetProviders.querySelectorAll('.preset-provider').forEach(preset => {
+                preset.addEventListener('click', () => {
+                    this.selectPresetProvider(preset);
+                });
+            });
+        }
+        
+        this.openModal(this.elements.addProviderModal);
+    },
+
+    selectPresetProvider(presetElement) {
+        if (this.elements.presetProviders) {
+            this.elements.presetProviders.querySelectorAll('.preset-provider').forEach(p => {
+                p.classList.remove('selected');
+            });
+        }
+        
+        presetElement.classList.add('selected');
+        this.selectedPreset = presetElement.dataset.preset;
+        
+        const presetConfigs = {
+            aliyun: {
+                name: '阿里云百炼',
+                endpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+                models: 'qwen-max,qwen-plus,qwen-turbo,qwen-max-0428,qwen-max-0725'
+            },
+            openai: {
+                name: 'OpenAI',
+                endpoint: 'https://api.openai.com/v1/chat/completions',
+                models: 'gpt-4o,gpt-4-turbo,gpt-4,gpt-3.5-turbo'
+            },
+            anthropic: {
+                name: 'Anthropic Claude',
+                endpoint: 'https://api.anthropic.com/v1/messages',
+                models: 'claude-3-5-sonnet-20241022,claude-3-opus-20240229,claude-3-sonnet-20240229'
+            },
+            custom: {
+                name: '',
+                endpoint: '',
+                models: ''
             }
+        };
+        
+        const config = presetConfigs[this.selectedPreset] || presetConfigs.custom;
+        
+        if (this.selectedPreset === 'custom') {
+            this.elements.customProviderForm.style.display = 'block';
+            this.elements.newProviderName.value = '';
+            this.elements.newProviderEndpoint.value = '';
+            this.elements.newProviderModels.value = '';
         } else {
-            this.elements.testResult.className = 'test-result error';
-            this.elements.testResult.innerHTML = `<span class="test-result-icon">❌</span>${result.message}`;
+            this.elements.customProviderForm.style.display = 'none';
+            this.elements.newProviderName.value = config.name;
+            this.elements.newProviderEndpoint.value = config.endpoint;
+            this.elements.newProviderModels.value = config.models;
         }
     },
 
-    saveApiSettings() {
-        const modelId = this.elements.apiModel.value.trim();
+    confirmAddProvider() {
+        const name = this.elements.newProviderName.value.trim();
+        const endpoint = this.elements.newProviderEndpoint.value.trim();
+        const modelsStr = this.elements.newProviderModels.value.trim();
+        
+        if (!name) {
+            alert('请输入服务商名称');
+            return;
+        }
+        
+        if (!endpoint) {
+            alert('请输入API端点地址');
+            return;
+        }
+        
+        const models = modelsStr ? modelsStr.split(',').map(m => m.trim()).filter(m => m) : [];
+        
+        const providerData = {
+            name: name,
+            endpoint: endpoint,
+            models: models,
+            defaultModel: models.length > 0 ? models[0] : '',
+            apiKey: ''
+        };
+        
+        const newProvider = APIManager.addProvider(providerData);
+        
+        this.closeModal(this.elements.addProviderModal);
+        
+        this.renderProviders();
+        this.selectProvider(newProvider.id);
+        
+        alert(`服务商 "${name}" 添加成功！`);
+    },
+
+    addModelToCurrentProvider() {
+        if (!this.selectedProviderId) {
+            alert('请先选择一个服务商');
+            return;
+        }
+        
+        const modelId = this.elements.addModelInput.value.trim();
+        if (!modelId) {
+            alert('请输入模型ID');
+            return;
+        }
+        
+        const added = APIManager.addModelToProvider(this.selectedProviderId, modelId);
+        
+        if (added) {
+            this.elements.addModelInput.value = '';
+            this.renderProviderModels(this.selectedProviderId);
+            alert(`模型 "${modelId}" 添加成功！`);
+        } else {
+            alert(`模型 "${modelId}" 已存在`);
+        }
+    },
+
+    async testCurrentProvider() {
+        if (!this.selectedProviderId) {
+            alert('请先选择一个服务商');
+            return;
+        }
+        
+        const apiKey = this.elements.providerApiKey.value.trim();
+        const modelId = this.elements.providerDefaultModel.value.trim();
+        const endpoint = this.elements.providerEndpoint.value.trim();
+        
+        if (!apiKey) {
+            alert('请输入API Key');
+            return;
+        }
         
         if (!modelId) {
             alert('请输入模型ID');
             return;
         }
         
-        const settings = {
-            apiKey: this.elements.apiKey.value.trim(),
-            model: modelId,
-            temperature: parseFloat(this.elements.apiTemperature.value)
+        this.elements.providerTestResult.className = 'test-result loading';
+        this.elements.providerTestResult.classList.remove('hidden');
+        this.elements.providerTestResult.innerHTML = '<span class="test-result-icon">⏳</span>正在测试连接...';
+        
+        const result = await APIManager.testConnection(
+            this.selectedProviderId, 
+            apiKey, 
+            modelId, 
+            endpoint
+        );
+        
+        if (result.success) {
+            this.elements.providerTestResult.className = 'test-result success';
+            this.elements.providerTestResult.innerHTML = `<span class="test-result-icon">✅</span>${result.message}`;
+            
+            if (modelId) {
+                APIManager.addModelToProvider(this.selectedProviderId, modelId);
+                this.renderProviderModels(this.selectedProviderId);
+            }
+        } else {
+            this.elements.providerTestResult.className = 'test-result error';
+            this.elements.providerTestResult.innerHTML = `<span class="test-result-icon">❌</span>${result.message}`;
+        }
+    },
+
+    setCurrentProviderAsActive() {
+        if (!this.selectedProviderId) {
+            alert('请先选择一个服务商');
+            return;
+        }
+        
+        const success = APIManager.setActiveProvider(this.selectedProviderId);
+        
+        if (success) {
+            this.renderProviders();
+            alert('已设为当前使用的服务商！');
+        }
+    },
+
+    deleteCurrentProvider() {
+        if (!this.selectedProviderId) {
+            alert('请先选择一个服务商');
+            return;
+        }
+        
+        const providers = APIManager.getProviders();
+        if (providers.length <= 1) {
+            alert('至少需要保留一个服务商');
+            return;
+        }
+        
+        const provider = providers.find(p => p.id === this.selectedProviderId);
+        if (!provider) return;
+        
+        if (confirm(`确定要删除服务商 "${provider.name}" 吗？`)) {
+            const result = APIManager.deleteProvider(this.selectedProviderId);
+            
+            if (result.success) {
+                this.selectedProviderId = null;
+                if (this.elements.providerEditorSection) {
+                    this.elements.providerEditorSection.style.display = 'none';
+                }
+                this.renderProviders();
+                alert('服务商已删除');
+            } else {
+                alert(result.message);
+            }
+        }
+    },
+
+    saveCurrentProvider() {
+        if (!this.selectedProviderId) {
+            return;
+        }
+        
+        const updates = {
+            name: this.elements.providerName.value.trim(),
+            apiKey: this.elements.providerApiKey.value.trim(),
+            endpoint: this.elements.providerEndpoint.value.trim(),
+            defaultModel: this.elements.providerDefaultModel.value.trim()
         };
         
-        APIManager.saveSettings(settings);
-        APIManager.addSavedModel(modelId);
+        if (!updates.name) {
+            alert('服务商名称不能为空');
+            return;
+        }
+        
+        if (!updates.endpoint) {
+            alert('API端点地址不能为空');
+            return;
+        }
+        
+        APIManager.updateProvider(this.selectedProviderId, updates);
+        this.renderProviders();
+    },
+
+    saveApiSettings() {
+        this.saveCurrentProvider();
+        
+        const temperature = parseFloat(this.elements.apiTemperature.value);
+        APIManager.saveSettings({ temperature: temperature });
         
         this.closeModal(this.elements.apiSettingsModal);
         alert('API设置已保存！');
+    },
+
+    // ==========================================
+    // 文风学习相关
+    // ==========================================
+    loadWritingStyles() {
+        const styles = WritingStyleManager.getAll();
+        this.currentSelectedStyleId = null;
+        
+        if (!styles || styles.length === 0) {
+            this.elements.writingStylesList.innerHTML = `
+                <div class="empty-list" style="padding: 20px; text-align: center;">
+                    <p>还没有学习的文风</p>
+                    <p style="font-size: 12px; color: var(--text-muted);">点击上方按钮上传文本进行学习</p>
+                </div>
+            `;
+            this.elements.writingStyleDetails.classList.add('hidden');
+            this.elements.noStyleSelected.classList.remove('hidden');
+            return;
+        }
+        
+        this.elements.writingStylesList.innerHTML = styles.map(style => `
+            <div class="writing-style-item" data-id="${this.escapeHtml(style.id)}">
+                <div class="style-item-name">${this.escapeHtml(style.name)}</div>
+                <div class="style-item-desc">${this.escapeHtml(style.description || '暂无描述')}</div>
+            </div>
+        `).join('');
+        
+        this.elements.writingStylesList.querySelectorAll('.writing-style-item').forEach(item => {
+            item.addEventListener('click', () => {
+                this.selectWritingStyle(item.dataset.id);
+            });
+        });
+        
+        if (this.currentSelectedStyleId) {
+            const selectedItem = this.elements.writingStylesList.querySelector(`[data-id="${this.currentSelectedStyleId}"]`);
+            if (selectedItem) {
+                selectedItem.classList.add('active');
+            }
+        }
+    },
+
+    selectWritingStyle(styleId) {
+        const style = WritingStyleManager.getById(styleId);
+        if (!style) return;
+        
+        this.currentSelectedStyleId = styleId;
+        
+        this.elements.writingStylesList.querySelectorAll('.writing-style-item').forEach(item => {
+            item.classList.remove('active');
+            if (item.dataset.id === styleId) {
+                item.classList.add('active');
+            }
+        });
+        
+        this.elements.writingStyleDetails.classList.remove('hidden');
+        this.elements.noStyleSelected.classList.add('hidden');
+        
+        this.elements.styleName.textContent = style.name;
+        this.elements.styleDescription.textContent = style.description || '暂无描述';
+        
+        if (style.features && style.features.length > 0) {
+            this.elements.styleFeatures.innerHTML = style.features.map(f => `
+                <div class="style-feature-item">${this.escapeHtml(f)}</div>
+            `).join('');
+        } else {
+            this.elements.styleFeatures.innerHTML = '<span style="color: var(--text-muted);">暂无特点分析</span>';
+        }
+        
+        if (style.vocabulary && style.vocabulary.length > 0) {
+            this.elements.styleVocabulary.innerHTML = style.vocabulary.map(v => `
+                <span class="style-vocab-tag">${this.escapeHtml(v)}</span>
+            `).join('');
+        } else {
+            this.elements.styleVocabulary.innerHTML = '<span style="color: var(--text-muted);">暂无词汇分析</span>';
+        }
+        
+        if (style.examples && style.examples.length > 0) {
+            this.elements.styleExamples.innerHTML = style.examples.map(e => `
+                <div class="style-example-block">${this.escapeHtml(e)}</div>
+            `).join('');
+        } else {
+            this.elements.styleExamples.innerHTML = '<span style="color: var(--text-muted);">暂无示例片段</span>';
+        }
+        
+        this.elements.styleSystemPrompt.textContent = style.systemPrompt || '暂无生成提示词';
+    },
+
+    openUploadTextModal() {
+        this.uploadedFile = null;
+        this.elements.styleNameInput.value = '';
+        this.elements.styleTextInput.value = '';
+        this.elements.styleFocus.value = 'all';
+        this.elements.styleLearningProgress.style.display = 'none';
+        this.elements.selectedFileInfo.classList.add('hidden');
+        
+        this.openModal(this.elements.uploadTextModal);
+    },
+
+    handleStyleFileSelect(file) {
+        if (!file) return;
+        
+        const validTypes = ['text/plain', 'text/markdown', 'text/x-markdown'];
+        const validExtensions = ['.txt', '.md'];
+        const fileExtension = '.' + file.name.split('.').pop().toLowerCase();
+        
+        if (!validTypes.includes(file.type) && !validExtensions.includes(fileExtension)) {
+            alert('请上传 .txt 或 .md 格式的文本文件');
+            return;
+        }
+        
+        this.uploadedFile = file;
+        this.elements.selectedFileName.textContent = file.name;
+        this.elements.selectedFileInfo.classList.remove('hidden');
+    },
+
+    clearSelectedFile() {
+        this.uploadedFile = null;
+        if (this.elements.styleFileInput) {
+            this.elements.styleFileInput.value = '';
+        }
+        this.elements.selectedFileInfo.classList.add('hidden');
+    },
+
+    async startStyleLearning() {
+        const name = this.elements.styleNameInput.value.trim();
+        const textInput = this.elements.styleTextInput.value.trim();
+        const focus = this.elements.styleFocus.value;
+        
+        if (!name) {
+            alert('请输入文风名称');
+            return;
+        }
+        
+        let text = '';
+        
+        if (this.uploadedFile) {
+            try {
+                text = await this.readFileAsText(this.uploadedFile);
+            } catch (e) {
+                alert('读取文件失败：' + e.message);
+                return;
+            }
+        }
+        
+        if (!text && textInput) {
+            text = textInput;
+        }
+        
+        if (!text) {
+            alert('请上传文本文件或粘贴文本内容');
+            return;
+        }
+        
+        if (text.length < 1000) {
+            if (!confirm('文本内容较少（少于1000字），可能无法准确分析文风特点。是否继续？')) {
+                return;
+            }
+        }
+        
+        this.elements.styleLearningProgress.style.display = 'block';
+        this.elements.styleProgressFill.style.width = '20%';
+        this.elements.styleProgressText.textContent = '正在准备分析...';
+        this.elements.startLearningBtn.disabled = true;
+        
+        try {
+            this.elements.styleProgressFill.style.width = '40%';
+            this.elements.styleProgressText.textContent = '正在调用AI分析文风...';
+            
+            const styleData = await WritingStyleManager.analyzeText(text, {
+                name: name,
+                focus: focus
+            });
+            
+            this.elements.styleProgressFill.style.width = '80%';
+            this.elements.styleProgressText.textContent = '正在保存文风...';
+            
+            const newStyle = WritingStyleManager.add(styleData);
+            
+            this.elements.styleProgressFill.style.width = '100%';
+            this.elements.styleProgressText.textContent = '分析完成！';
+            
+            setTimeout(() => {
+                this.closeModal(this.elements.uploadTextModal);
+                this.loadWritingStyles();
+                this.selectWritingStyle(newStyle.id);
+                alert(`文风 "${name}" 学习完成！`);
+            }, 500);
+            
+        } catch (e) {
+            console.error('文风学习失败:', e);
+            alert('文风学习失败：' + e.message);
+        } finally {
+            this.elements.startLearningBtn.disabled = false;
+            this.elements.styleLearningProgress.style.display = 'none';
+        }
+    },
+
+    readFileAsText(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => resolve(e.target.result);
+            reader.onerror = (e) => reject(e);
+            reader.readAsText(file, 'UTF-8');
+        });
+    },
+
+    learnFromCurrentNovel() {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) {
+            alert('请先选择一个小说');
+            return;
+        }
+        
+        let novelText = '';
+        
+        if (novel.chapterOutlines && novel.chapterOutlines.length > 0) {
+            novel.chapterOutlines.forEach(chapter => {
+                if (chapter.content) {
+                    novelText += chapter.content + '\n\n';
+                }
+            });
+        }
+        
+        if (novel.content) {
+            novelText += novel.content;
+        }
+        
+        if (!novelText || novelText.trim().length < 500) {
+            alert('当前小说内容太少，无法学习文风。请先添加更多章节内容。');
+            return;
+        }
+        
+        this.uploadedFile = null;
+        this.elements.styleNameInput.value = novel.title + ' 文风';
+        this.elements.styleTextInput.value = novelText;
+        this.elements.styleFocus.value = 'all';
+        this.elements.styleLearningProgress.style.display = 'none';
+        this.elements.selectedFileInfo.classList.add('hidden');
+        
+        this.openModal(this.elements.uploadTextModal);
+    },
+
+    openEditStyleModal() {
+        if (!this.currentSelectedStyleId) {
+            alert('请先选择一个文风');
+            return;
+        }
+        
+        const style = WritingStyleManager.getById(this.currentSelectedStyleId);
+        if (!style) return;
+        
+        this.elements.editStyleName.value = style.name;
+        this.elements.editStyleDescription.value = style.description || '';
+        this.elements.editStyleFeatures.value = (style.features || []).map(f => '• ' + f).join('\n');
+        this.elements.editStyleVocabulary.value = (style.vocabulary || []).map(v => '• ' + v).join('\n');
+        this.elements.editStyleExamples.value = (style.examples || []).join('\n\n---\n\n');
+        this.elements.editStyleSystemPrompt.value = style.systemPrompt || '';
+        
+        this.openModal(this.elements.editStyleModal);
+    },
+
+    saveEditedStyle() {
+        if (!this.currentSelectedStyleId) {
+            alert('请先选择一个文风');
+            return;
+        }
+        
+        const name = this.elements.editStyleName.value.trim();
+        if (!name) {
+            alert('文风名称不能为空');
+            return;
+        }
+        
+        const description = this.elements.editStyleDescription.value.trim();
+        
+        let features = [];
+        const featuresText = this.elements.editStyleFeatures.value.trim();
+        if (featuresText) {
+            features = featuresText.split('\n')
+                .map(f => f.trim())
+                .filter(f => f)
+                .map(f => f.startsWith('• ') ? f.slice(2) : f);
+        }
+        
+        let vocabulary = [];
+        const vocabText = this.elements.editStyleVocabulary.value.trim();
+        if (vocabText) {
+            vocabulary = vocabText.split('\n')
+                .map(v => v.trim())
+                .filter(v => v)
+                .map(v => v.startsWith('• ') ? v.slice(2) : v);
+        }
+        
+        let examples = [];
+        const examplesText = this.elements.editStyleExamples.value.trim();
+        if (examplesText) {
+            examples = examplesText.split(/\n+---\n+|\n{3,}/)
+                .map(e => e.trim())
+                .filter(e => e);
+        }
+        
+        let systemPrompt = this.elements.editStyleSystemPrompt.value.trim();
+        
+        if (!systemPrompt && (features.length > 0 || vocabulary.length > 0)) {
+            systemPrompt = `你是一位专业的小说作家，精通各种写作风格。请严格按照以下文风特点进行创作：
+
+【文风名称】${name}
+
+【文风简介】
+${description}
+
+【行文特点】
+${features.map((f, i) => `${i + 1}. ${f}`).join('\n')}
+
+【常用词汇】
+${vocabulary.map((v, i) => `${i + 1}. ${v}`).join('\n')}
+
+【示例片段】
+${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
+
+【创作要求】
+1. 严格遵循上述文风特点进行创作
+2. 使用与示例片段相似的语气和表达
+3. 保持行文的一致性和流畅性
+4. 注重细节描写和情感表达`;
+        }
+        
+        const updates = {
+            name: name,
+            description: description,
+            features: features,
+            vocabulary: vocabulary,
+            examples: examples,
+            systemPrompt: systemPrompt
+        };
+        
+        WritingStyleManager.update(this.currentSelectedStyleId, updates);
+        
+        this.closeModal(this.elements.editStyleModal);
+        this.loadWritingStyles();
+        this.selectWritingStyle(this.currentSelectedStyleId);
+        
+        alert('文风已保存！');
+    },
+
+    deleteCurrentStyle() {
+        if (!this.currentSelectedStyleId) {
+            alert('请先选择一个文风');
+            return;
+        }
+        
+        const style = WritingStyleManager.getById(this.currentSelectedStyleId);
+        if (!style) return;
+        
+        if (confirm(`确定要删除文风 "${style.name}" 吗？此操作不可撤销。`)) {
+            WritingStyleManager.delete(this.currentSelectedStyleId);
+            this.currentSelectedStyleId = null;
+            this.loadWritingStyles();
+            alert('文风已删除');
+        }
+    },
+
+    copyStylePromptToClipboard() {
+        if (!this.currentSelectedStyleId) {
+            alert('请先选择一个文风');
+            return;
+        }
+        
+        const style = WritingStyleManager.getById(this.currentSelectedStyleId);
+        if (!style || !style.systemPrompt) {
+            alert('该文风没有生成提示词');
+            return;
+        }
+        
+        navigator.clipboard.writeText(style.systemPrompt).then(() => {
+            const originalText = this.elements.copyPromptBtn.textContent;
+            this.elements.copyPromptBtn.textContent = '✓ 已复制';
+            setTimeout(() => {
+                this.elements.copyPromptBtn.textContent = originalText;
+            }, 2000);
+        }).catch(() => {
+            alert('复制失败，请手动复制');
+        });
+    },
+
+    loadStyleSelectOptions() {
+        if (!this.elements.contentStyleSelect) return;
+        
+        const styles = WritingStyleManager.getAll();
+        
+        this.elements.contentStyleSelect.innerHTML = '<option value="">不使用特定文风（默认）</option>';
+        
+        if (styles && styles.length > 0) {
+            styles.forEach(style => {
+                const option = document.createElement('option');
+                option.value = style.id;
+                option.textContent = style.name;
+                this.elements.contentStyleSelect.appendChild(option);
+            });
+        }
+    },
+
+    openGenerateChapterContentModal() {
+        this.loadChapterOutlinesForContentSelect();
+        this.loadStyleSelectOptions();
+        this.openModal(this.elements.generateChapterContentModal);
     },
 
     saveCurrentNovel() {
@@ -3730,6 +4906,7 @@ const UIController = {
 // ==========================================
 document.addEventListener('DOMContentLoaded', function() {
     APIManager.init();
+    WritingStyleManager.init();
     NovelManager.init();
     UIController.init();
     
