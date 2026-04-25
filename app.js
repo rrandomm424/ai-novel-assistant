@@ -707,8 +707,13 @@ const UIController = {
             
             // 编辑器面板
             editorContent: document.getElementById('editor-content'),
+            markdownPreview: document.getElementById('markdown-preview'),
+            plainTextView: document.getElementById('plain-text-view'),
+            viewModeBtns: document.querySelectorAll('.view-mode-btn'),
             selectSegmentBtn: document.getElementById('select-segment-btn'),
             modifySegmentBtn: document.getElementById('modify-segment-btn'),
+            exportMarkdownBtn: document.getElementById('export-markdown-btn'),
+            exportPlainBtn: document.getElementById('export-plain-btn'),
             
             // 工作台操作按钮
             saveNovelBtn: document.getElementById('save-novel-btn'),
@@ -846,6 +851,16 @@ const UIController = {
         this.elements.selectSegmentBtn.addEventListener('click', () => this.selectTextSegment());
         this.elements.modifySegmentBtn.addEventListener('click', () => this.openModifySegmentModal());
         this.elements.editorContent.addEventListener('input', () => this.saveEditorContent());
+        this.elements.plainTextView.addEventListener('input', () => this.syncPlainTextToEditor());
+        
+        // 视图模式切换事件
+        this.elements.viewModeBtns.forEach(btn => {
+            btn.addEventListener('click', () => this.switchViewMode(btn.dataset.mode));
+        });
+        
+        // 导出按钮事件
+        this.elements.exportMarkdownBtn.addEventListener('click', () => this.exportMarkdownOnly());
+        this.elements.exportPlainBtn.addEventListener('click', () => this.exportPlainTextOnly());
         
         // 工作台操作按钮
         this.elements.saveNovelBtn.addEventListener('click', () => this.saveCurrentNovel());
@@ -2528,6 +2543,400 @@ const UIController = {
         if (!novel) return;
         
         this.elements.editorContent.innerHTML = novel.fullText || '';
+        
+        // 重置视图模式
+        this.switchViewMode('edit');
+    },
+    
+    // ==========================================
+    // Markdown相关功能
+    // ==========================================
+    
+    markdownToHtml(markdown) {
+        if (!markdown) return '';
+        
+        let html = markdown;
+        
+        // 先处理HTML转义，避免XSS
+        html = this.escapeHtml(html);
+        
+        // 处理代码块（```）
+        html = html.replace(/```([\s\S]*?)```/g, (match, code) => {
+            return `<pre><code>${code.trim()}</code></pre>`;
+        });
+        
+        // 处理行内代码（`）
+        html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+        
+        // 处理标题
+        html = html.replace(/^######\s+(.+)$/gm, '<h6>$1</h6>');
+        html = html.replace(/^#####\s+(.+)$/gm, '<h5>$1</h5>');
+        html = html.replace(/^####\s+(.+)$/gm, '<h4>$1</h4>');
+        html = html.replace(/^###\s+(.+)$/gm, '<h3>$1</h3>');
+        html = html.replace(/^##\s+(.+)$/gm, '<h2>$1</h2>');
+        html = html.replace(/^#\s+(.+)$/gm, '<h1>$1</h1>');
+        
+        // 处理分隔线
+        html = html.replace(/^[-*_]{3,}$/gm, '<hr>');
+        
+        // 处理引用
+        html = html.replace(/^>\s+(.+)$/gm, '<blockquote>$1</blockquote>');
+        
+        // 处理加粗、斜体、删除线
+        html = html.replace(/\*\*\*([^*]+)\*\*\*/g, '<strong><em>$1</em></strong>');
+        html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+        html = html.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+        html = html.replace(/___([^_]+)___/g, '<strong><em>$1</em></strong>');
+        html = html.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+        html = html.replace(/_([^_]+)_/g, '<em>$1</em>');
+        
+        // 处理链接
+        html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2" target="_blank">$1</a>');
+        
+        // 处理图片
+        html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, '<img src="$2" alt="$1">');
+        
+        // 处理表格（简单处理）
+        // 先处理表头分隔线
+        html = html.replace(/^[\s|]*[-:]+[-:| ]*$/gm, '---TABLE_SEPARATOR---');
+        
+        // 处理表格行
+        const lines = html.split('\n');
+        let inTable = false;
+        let tableRows = [];
+        
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            
+            // 检查是否是表格行（包含|）
+            if (line.includes('|') && line.trim().startsWith('|') || line.trim().endsWith('|')) {
+                inTable = true;
+                tableRows.push(line);
+            } else if (line === '---TABLE_SEPARATOR---') {
+                // 忽略分隔线，但标记在表格中
+                if (tableRows.length > 0) {
+                    tableRows.push('---SEPARATOR---');
+                }
+            } else if (inTable) {
+                // 表格结束，渲染表格
+                if (tableRows.length > 0) {
+                    const tableHtml = this.renderTable(tableRows);
+                    // 替换表格行
+                    const tableStart = i - tableRows.length;
+                    lines.splice(tableStart, tableRows.length, tableHtml);
+                    i = tableStart;
+                }
+                inTable = false;
+                tableRows = [];
+            }
+        }
+        
+        // 处理最后可能的表格
+        if (inTable && tableRows.length > 0) {
+            const tableHtml = this.renderTable(tableRows);
+            const tableStart = lines.length - tableRows.length;
+            lines.splice(tableStart, tableRows.length, tableHtml);
+        }
+        
+        html = lines.join('\n');
+        
+        // 处理无序列表
+        html = html.replace(/^[\s]*[-*+]\s+(.+)$/gm, (match, item) => {
+            return `<li>${item}</li>`;
+        });
+        
+        // 处理有序列表
+        html = html.replace(/^[\s]*\d+\.\s+(.+)$/gm, (match, item) => {
+            return `<li class="ordered">${item}</li>`;
+        });
+        
+        // 包装列表
+        // 这是一个简化的实现，实际的列表嵌套处理会更复杂
+        // 这里我们简单地将相邻的li包装成ul或ol
+        
+        // 先处理有序列表
+        html = html.replace(/(<li class="ordered">.*?<\/li>\s*)+/gs, (match) => {
+            return `<ol>${match.replace(/ class="ordered"/g, '')}</ol>`;
+        });
+        
+        // 再处理无序列表
+        html = html.replace(/(<li>.*?<\/li>\s*)+/gs, (match) => {
+            return `<ul>${match}</ul>`;
+        });
+        
+        // 处理段落（连续的非标签行）
+        // 将换行转换为<br>，但要注意标签之间的换行
+        const lines2 = html.split('\n');
+        const result = [];
+        let paragraph = [];
+        
+        for (let i = 0; i < lines2.length; i++) {
+            const line = lines2[i].trim();
+            
+            // 如果是空行，结束当前段落
+            if (line === '') {
+                if (paragraph.length > 0) {
+                    result.push(`<p>${paragraph.join(' ')}</p>`);
+                    paragraph = [];
+                }
+                continue;
+            }
+            
+            // 检查是否是标签行
+            if (line.startsWith('<h') || 
+                line.startsWith('<pre') || 
+                line.startsWith('<blockquote') || 
+                line.startsWith('<hr') ||
+                line.startsWith('<ul') ||
+                line.startsWith('<ol') ||
+                line.startsWith('<table') ||
+                line.startsWith('</')) {
+                // 结束当前段落
+                if (paragraph.length > 0) {
+                    result.push(`<p>${paragraph.join(' ')}</p>`);
+                    paragraph = [];
+                }
+                result.push(line);
+            } else {
+                // 添加到当前段落
+                paragraph.push(line);
+            }
+        }
+        
+        // 处理最后一个段落
+        if (paragraph.length > 0) {
+            result.push(`<p>${paragraph.join(' ')}</p>`);
+        }
+        
+        html = result.join('\n');
+        
+        return html;
+    },
+    
+    renderTable(rows) {
+        if (!rows || rows.length === 0) return '';
+        
+        let html = '<table>';
+        let isHeader = true;
+        
+        for (const row of rows) {
+            if (row === '---SEPARATOR---') {
+                isHeader = false;
+                continue;
+            }
+            
+            // 分割单元格
+            let cells = row.split('|');
+            // 移除空的首尾单元格
+            if (cells[0].trim() === '') cells.shift();
+            if (cells[cells.length - 1].trim() === '') cells.pop();
+            
+            const cellTag = isHeader ? 'th' : 'td';
+            html += '<tr>';
+            for (const cell of cells) {
+                html += `<${cellTag}>${cell.trim()}</${cellTag}>`;
+            }
+            html += '</tr>';
+        }
+        
+        html += '</table>';
+        return html;
+    },
+    
+    markdownToPlainText(markdown) {
+        if (!markdown) return '';
+        
+        let text = markdown;
+        
+        // 移除思考过程标签
+        text = text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+        
+        // 移除代码块标记，但保留内容
+        text = text.replace(/```[\s\S]*?```/g, (match) => {
+            // 提取代码内容，移除```标记
+            return match.replace(/```\s*/g, '').trim();
+        });
+        
+        // 移除行内代码标记
+        text = text.replace(/`([^`]+)`/g, '$1');
+        
+        // 移除标题标记
+        text = text.replace(/^#+\s+/gm, '');
+        
+        // 移除加粗、斜体、删除线标记
+        text = text.replace(/\*\*\*([^*]+)\*\*\*/g, '$1');
+        text = text.replace(/\*\*([^*]+)\*\*/g, '$1');
+        text = text.replace(/\*([^*]+)\*/g, '$1');
+        text = text.replace(/~~([^~]+)~~/g, '$1');
+        text = text.replace(/___([^_]+)___/g, '$1');
+        text = text.replace(/__([^_]+)__/g, '$1');
+        text = text.replace(/_([^_]+)_/g, '$1');
+        
+        // 处理链接，只保留文本
+        text = text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1');
+        
+        // 处理图片，移除
+        text = text.replace(/!\[[^\]]*\]\([^)]+\)/g, '');
+        
+        // 移除引用标记
+        text = text.replace(/^>\s+/gm, '');
+        
+        // 移除列表标记
+        text = text.replace(/^[-*+]\s+/gm, '');
+        text = text.replace(/^\d+\.\s+/gm, '');
+        
+        // 移除分隔线
+        text = text.replace(/^[-*_]{3,}$/gm, '');
+        
+        // 移除表格标记（简化处理）
+        text = text.replace(/\|/g, ' ');
+        text = text.replace(/^[\s-:|]+$/gm, '');
+        
+        // 处理多余的空行（保留一个空行作为分段）
+        text = text.replace(/\n{3,}/g, '\n\n');
+        
+        // 移除首尾空白
+        text = text.trim();
+        
+        return text;
+    },
+    
+    // ==========================================
+    // 视图模式切换
+    // ==========================================
+    
+    switchViewMode(mode) {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        // 更新按钮状态
+        this.elements.viewModeBtns.forEach(btn => {
+            btn.classList.remove('active');
+            if (btn.dataset.mode === mode) {
+                btn.classList.add('active');
+            }
+        });
+        
+        // 隐藏所有视图
+        this.elements.editorContent.classList.add('hidden');
+        this.elements.markdownPreview.classList.add('hidden');
+        this.elements.plainTextView.classList.add('hidden');
+        
+        // 获取当前编辑器的纯文本内容
+        const currentHtml = this.elements.editorContent.innerHTML;
+        const plainText = this.htmlToPlainText(currentHtml);
+        
+        switch (mode) {
+            case 'edit':
+                // 编辑模式
+                this.elements.editorContent.classList.remove('hidden');
+                break;
+                
+            case 'markdown':
+                // Markdown预览模式
+                this.elements.markdownPreview.classList.remove('hidden');
+                // 将内容转换为Markdown HTML
+                const markdownHtml = this.markdownToHtml(plainText);
+                this.elements.markdownPreview.innerHTML = markdownHtml;
+                break;
+                
+            case 'plain':
+                // 纯净文本模式
+                this.elements.plainTextView.classList.remove('hidden');
+                // 将Markdown转换为纯净文本
+                const pureText = this.markdownToPlainText(plainText);
+                this.elements.plainTextView.textContent = pureText;
+                break;
+        }
+    },
+    
+    htmlToPlainText(html) {
+        if (!html) return '';
+        
+        // 先处理<br>标签为换行
+        let text = html.replace(/<br\s*\/?>/gi, '\n');
+        
+        // 然后移除其他HTML标签
+        text = text.replace(/<[^>]+>/g, '');
+        
+        // 解码HTML实体
+        const temp = document.createElement('div');
+        temp.innerHTML = text;
+        text = temp.textContent || temp.innerText || '';
+        
+        return text;
+    },
+    
+    syncPlainTextToEditor() {
+        // 当纯净文本模式下编辑时，同步回编辑器
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        const plainText = this.elements.plainTextView.textContent;
+        // 转换为HTML格式（换行转<br>）
+        const htmlContent = plainText.replace(/\n/g, '<br>');
+        this.elements.editorContent.innerHTML = htmlContent;
+        this.saveEditorContent();
+    },
+    
+    // ==========================================
+    // 导出功能
+    // ==========================================
+    
+    exportMarkdownOnly() {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        // 获取编辑器的纯文本内容（包含Markdown标记）
+        const currentHtml = this.elements.editorContent.innerHTML;
+        const markdownContent = this.htmlToPlainText(currentHtml);
+        
+        if (!markdownContent || markdownContent.trim() === '') {
+            alert('没有可导出的内容');
+            return;
+        }
+        
+        const blob = new Blob([markdownContent], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${novel.title}_Markdown格式.md`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        
+        alert('Markdown格式内容已导出！');
+    },
+    
+    exportPlainTextOnly() {
+        const novel = NovelManager.getCurrentNovel();
+        if (!novel) return;
+        
+        // 获取编辑器的纯文本内容
+        const currentHtml = this.elements.editorContent.innerHTML;
+        const plainText = this.htmlToPlainText(currentHtml);
+        
+        // 转换为纯净文本（移除Markdown标记）
+        const pureText = this.markdownToPlainText(plainText);
+        
+        if (!pureText || pureText.trim() === '') {
+            alert('没有可导出的内容');
+            return;
+        }
+        
+        const blob = new Blob([pureText], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${novel.title}_纯文本格式.txt`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        
+        alert('纯文本格式内容已导出！');
     },
 
     saveEditorContent() {
