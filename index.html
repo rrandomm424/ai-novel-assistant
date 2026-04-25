@@ -73,10 +73,8 @@
                             <button id="generate-outline-btn" class="btn btn-primary">✨ 自动生成大纲</button>
                             <button id="import-outline-btn" class="btn btn-secondary">📥 导入大纲</button>
                             <button id="clear-outline-btn" class="btn btn-danger">🗑️ 清空大纲</button>
-                            <div class="view-mode-selector">
-                                <button class="view-mode-btn active" data-mode="edit" data-target="outline">编辑模式</button>
-                                <button class="view-mode-btn" data-mode="markdown" data-target="outline">Markdown预览</button>
-                            </div>
+                            <button class="btn btn-secondary view-mode-btn active" data-mode="edit" data-target="outline">编辑模式</button>
+                            <button class="btn btn-secondary view-mode-btn" data-mode="markdown" data-target="outline">Markdown预览</button>
                         </div>
                         <div id="outline-content"></div>
                         <div id="outline-markdown-preview" class="editor-preview hidden"></div>
@@ -114,11 +112,9 @@
                             <button id="select-segment-btn" class="btn btn-primary">🎯 选择修改片段</button>
                             <button id="modify-segment-btn" class="btn btn-secondary">✏️ 修改选中片段</button>
                             <button id="generate-chapter-content-btn" class="btn btn-primary">📝 从细纲生成正文</button>
-                            <div class="view-mode-selector">
-                                <button class="view-mode-btn active" data-mode="edit">编辑模式</button>
-                                <button class="view-mode-btn" data-mode="markdown">Markdown预览</button>
-                                <button class="view-mode-btn" data-mode="plain">纯净文本</button>
-                            </div>
+                            <button class="btn btn-secondary view-mode-btn active" data-mode="edit">编辑模式</button>
+                            <button class="btn btn-secondary view-mode-btn" data-mode="markdown">Markdown预览</button>
+                            <button class="btn btn-secondary view-mode-btn" data-mode="plain">纯净文本</button>
                             <div class="export-options">
                                 <button id="export-markdown-btn" class="btn btn-secondary">📤 导出Markdown</button>
                                 <button id="export-plain-btn" class="btn btn-secondary">📤 导出纯文本</button>
