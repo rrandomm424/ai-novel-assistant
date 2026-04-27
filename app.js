@@ -1355,25 +1355,21 @@ const UIController = {
             
             inspirationEditorModal: document.getElementById('inspiration-editor-modal'),
             inspirationTitle: document.getElementById('inspiration-title'),
-            inspirationType: document.getElementById('inspiration-type'),
-            inspirationTextSection: document.getElementById('inspiration-text-section'),
-            inspirationImageSection: document.getElementById('inspiration-image-section'),
             inspirationContent: document.getElementById('inspiration-content'),
-            inspirationImageUpload: document.getElementById('inspiration-image-upload'),
-            inspirationImageFile: document.getElementById('inspiration-image-file'),
+            inspirationImageUploadArea: document.getElementById('inspiration-image-upload-area'),
+            inspirationImageInput: document.getElementById('inspiration-image-input'),
             inspirationImagePreview: document.getElementById('inspiration-image-preview'),
+            inspirationImagePreviewContainer: document.getElementById('inspiration-image-preview-container'),
+            inspirationRemoveImageBtn: document.getElementById('inspiration-remove-image-btn'),
             inspirationTags: document.getElementById('inspiration-tags'),
-            inspirationUsageDescription: document.getElementById('inspiration-usage-description'),
+            inspirationDescription: document.getElementById('inspiration-description'),
             saveInspirationBtn: document.getElementById('save-inspiration-btn'),
-            clearInspirationImage: document.getElementById('clear-inspiration-image'),
             
             selectInspirationsModal: document.getElementById('select-inspirations-modal'),
-            selectInspirationTagFilter: document.getElementById('select-inspiration-tag-filter'),
-            selectInspirationSearch: document.getElementById('select-inspiration-search'),
+            selectInspirationTagFilter: document.getElementById('select-inspirations-tag-filter'),
+            selectInspirationSearch: document.getElementById('select-inspirations-search'),
             selectInspirationsList: document.getElementById('select-inspirations-list'),
-            selectedInspirationsList: document.getElementById('selected-inspirations-list'),
-            selectedInspirationsDescription: document.getElementById('selected-inspirations-description'),
-            selectedInspirationsUsage: document.getElementById('selected-inspirations-usage'),
+            selectedInspirationsConfig: document.getElementById('selected-inspirations-config'),
             confirmSelectInspirationsBtn: document.getElementById('confirm-select-inspirations-btn'),
             
             generateOutlineWithInspirationBtn: document.getElementById('generate-outline-with-inspiration-btn'),
@@ -1391,6 +1387,7 @@ const UIController = {
         this.currentInspirationImageData = null;
         this.selectInspirationContext = null;
         this.selectedInspirationIds = [];
+        this.selectedInspirationsConfig = {};
     },
 
     bindEvents() {
@@ -1620,31 +1617,25 @@ const UIController = {
             });
         }
         
-        if (this.elements.inspirationType) {
-            this.elements.inspirationType.addEventListener('change', (e) => {
-                this.toggleInspirationType(e.target.value);
-            });
-        }
-        
-        if (this.elements.inspirationImageUpload) {
-            this.elements.inspirationImageUpload.addEventListener('click', () => {
-                if (this.elements.inspirationImageFile) {
-                    this.elements.inspirationImageFile.click();
+        if (this.elements.inspirationImageUploadArea) {
+            this.elements.inspirationImageUploadArea.addEventListener('click', () => {
+                if (this.elements.inspirationImageInput) {
+                    this.elements.inspirationImageInput.click();
                 }
             });
             
-            this.elements.inspirationImageUpload.addEventListener('dragover', (e) => {
+            this.elements.inspirationImageUploadArea.addEventListener('dragover', (e) => {
                 e.preventDefault();
-                this.elements.inspirationImageUpload.classList.add('dragover');
+                this.elements.inspirationImageUploadArea.classList.add('dragover');
             });
             
-            this.elements.inspirationImageUpload.addEventListener('dragleave', () => {
-                this.elements.inspirationImageUpload.classList.remove('dragover');
+            this.elements.inspirationImageUploadArea.addEventListener('dragleave', () => {
+                this.elements.inspirationImageUploadArea.classList.remove('dragover');
             });
             
-            this.elements.inspirationImageUpload.addEventListener('drop', (e) => {
+            this.elements.inspirationImageUploadArea.addEventListener('drop', (e) => {
                 e.preventDefault();
-                this.elements.inspirationImageUpload.classList.remove('dragover');
+                this.elements.inspirationImageUploadArea.classList.remove('dragover');
                 const files = e.dataTransfer.files;
                 if (files.length > 0) {
                     this.handleInspirationImageSelect(files[0]);
@@ -1652,8 +1643,8 @@ const UIController = {
             });
         }
         
-        if (this.elements.inspirationImageFile) {
-            this.elements.inspirationImageFile.addEventListener('change', (e) => {
+        if (this.elements.inspirationImageInput) {
+            this.elements.inspirationImageInput.addEventListener('change', (e) => {
                 const files = e.target.files;
                 if (files.length > 0) {
                     this.handleInspirationImageSelect(files[0]);
@@ -1661,8 +1652,8 @@ const UIController = {
             });
         }
         
-        if (this.elements.clearInspirationImage) {
-            this.elements.clearInspirationImage.addEventListener('click', () => {
+        if (this.elements.inspirationRemoveImageBtn) {
+            this.elements.inspirationRemoveImageBtn.addEventListener('click', () => {
                 this.clearInspirationImage();
             });
         }
@@ -5204,19 +5195,36 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
         }
         
         if (this.elements.inspirationsList) {
-            this.elements.inspirationsList.innerHTML = inspirations.map(inspiration => `
+            this.elements.inspirationsList.innerHTML = inspirations.map(inspiration => {
+                const hasText = inspiration.content && inspiration.content.trim();
+                const hasImage = inspiration.imageData;
+                
+                let typeLabel = '文字';
+                let typeClass = '';
+                let previewText = '';
+                
+                if (hasText && hasImage) {
+                    typeLabel = '文字+图片';
+                    typeClass = 'image-type';
+                    previewText = inspiration.content.substring(0, 80) + (inspiration.content.length > 80 ? '...' : '') + ' [+图片]';
+                } else if (hasImage) {
+                    typeLabel = '图片';
+                    typeClass = 'image-type';
+                    previewText = '📷 图片灵感';
+                } else {
+                    typeLabel = '文字';
+                    previewText = inspiration.content.substring(0, 100) + (inspiration.content.length > 100 ? '...' : '');
+                }
+                
+                return `
                 <div class="inspiration-item ${inspiration.id === this.currentSelectedInspirationId ? 'active' : ''}" data-id="${inspiration.id}">
                     <div class="inspiration-item-header">
                         <span class="inspiration-item-title">${this.escapeHtml(inspiration.title)}</span>
-                        <span class="inspiration-item-type ${inspiration.type === 'image' ? 'image-type' : ''}">
-                            ${inspiration.type === 'image' ? '图片' : '文字'}
+                        <span class="inspiration-item-type ${typeClass}">
+                            ${typeLabel}
                         </span>
                     </div>
-                    ${inspiration.type === 'text' ? `
-                        <div class="inspiration-item-preview">${this.escapeHtml(inspiration.content.substring(0, 100))}${inspiration.content.length > 100 ? '...' : ''}</div>
-                    ` : `
-                        <div class="inspiration-item-preview">📷 图片灵感</div>
-                    `}
+                    <div class="inspiration-item-preview">${this.escapeHtml(previewText)}</div>
                     ${inspiration.tags && inspiration.tags.length > 0 ? `
                         <div class="inspiration-item-tags">
                             ${inspiration.tags.slice(0, 3).map(tag => `
@@ -5225,7 +5233,8 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
                         </div>
                     ` : ''}
                 </div>
-            `).join('');
+            `;
+            }).join('');
             
             this.elements.inspirationsList.querySelectorAll('.inspiration-item').forEach(item => {
                 item.addEventListener('click', () => {
@@ -5275,15 +5284,18 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
         const dateStr = new Date(inspiration.createdAt).toLocaleString('zh-CN');
         
         let contentHtml = '';
-        if (inspiration.type === 'text') {
-            contentHtml = `
+        
+        if (inspiration.content && inspiration.content.trim()) {
+            contentHtml += `
                 <div class="inspiration-detail-section">
-                    <div class="inspiration-detail-section-title">灵感内容</div>
+                    <div class="inspiration-detail-section-title">灵感内容（文字）</div>
                     <div class="inspiration-detail-content">${this.escapeHtml(inspiration.content)}</div>
                 </div>
             `;
-        } else if (inspiration.type === 'image' && inspiration.imageData) {
-            contentHtml = `
+        }
+        
+        if (inspiration.imageData) {
+            contentHtml += `
                 <div class="inspiration-detail-section">
                     <div class="inspiration-detail-section-title">灵感图片</div>
                     <div class="inspiration-detail-image-container">
@@ -5291,6 +5303,16 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
                     </div>
                 </div>
             `;
+        }
+        
+        let typeLabel = '文字灵感';
+        let hasText = inspiration.content && inspiration.content.trim();
+        let hasImage = inspiration.imageData;
+        
+        if (hasText && hasImage) {
+            typeLabel = '混合灵感（文字+图片）';
+        } else if (hasImage) {
+            typeLabel = '图片灵感';
         }
         
         let tagsHtml = '';
@@ -5319,8 +5341,8 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
                 <div class="inspiration-detail-header">
                     <h3 class="inspiration-detail-title">${this.escapeHtml(inspiration.title)}</h3>
                     <div class="inspiration-detail-meta">
-                        <span class="inspiration-detail-type ${inspiration.type === 'image' ? 'image-type' : ''}">
-                            ${inspiration.type === 'image' ? '图片灵感' : '文字灵感'}
+                        <span class="inspiration-detail-type ${hasImage ? 'image-type' : ''}">
+                            ${typeLabel}
                         </span>
                         <span class="inspiration-detail-date">创建时间：${dateStr}</span>
                     </div>
@@ -5353,27 +5375,25 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
         if (this.elements.inspirationTitle) {
             this.elements.inspirationTitle.value = '未命名灵感';
         }
-        if (this.elements.inspirationType) {
-            this.elements.inspirationType.value = 'text';
-        }
         if (this.elements.inspirationContent) {
             this.elements.inspirationContent.value = '';
         }
         if (this.elements.inspirationTags) {
             this.elements.inspirationTags.value = '';
         }
-        if (this.elements.inspirationUsageDescription) {
-            this.elements.inspirationUsageDescription.value = '';
+        if (this.elements.inspirationDescription) {
+            this.elements.inspirationDescription.value = '';
+        }
+        if (this.elements.inspirationImagePreviewContainer) {
+            this.elements.inspirationImagePreviewContainer.classList.add('hidden');
         }
         if (this.elements.inspirationImagePreview) {
-            this.elements.inspirationImagePreview.classList.add('hidden');
             this.elements.inspirationImagePreview.src = '';
         }
-        if (this.elements.inspirationImageUpload) {
-            this.elements.inspirationImageUpload.classList.remove('hidden');
+        if (this.elements.inspirationImageUploadArea) {
+            this.elements.inspirationImageUploadArea.classList.remove('hidden');
         }
         
-        this.toggleInspirationType('text');
         this.openModal(this.elements.inspirationEditorModal);
     },
 
@@ -5389,47 +5409,36 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
         if (this.elements.inspirationTitle) {
             this.elements.inspirationTitle.value = inspiration.title;
         }
-        if (this.elements.inspirationType) {
-            this.elements.inspirationType.value = inspiration.type;
-        }
         if (this.elements.inspirationContent) {
             this.elements.inspirationContent.value = inspiration.content || '';
         }
         if (this.elements.inspirationTags) {
             this.elements.inspirationTags.value = (inspiration.tags || []).join(', ');
         }
-        if (this.elements.inspirationUsageDescription) {
-            this.elements.inspirationUsageDescription.value = inspiration.description || '';
+        if (this.elements.inspirationDescription) {
+            this.elements.inspirationDescription.value = inspiration.description || '';
         }
         
-        if (inspiration.type === 'image' && inspiration.imageData) {
+        if (inspiration.imageData) {
+            if (this.elements.inspirationImagePreviewContainer) {
+                this.elements.inspirationImagePreviewContainer.classList.remove('hidden');
+            }
             if (this.elements.inspirationImagePreview) {
-                this.elements.inspirationImagePreview.classList.remove('hidden');
                 this.elements.inspirationImagePreview.src = inspiration.imageData;
             }
-            if (this.elements.inspirationImageUpload) {
-                this.elements.inspirationImageUpload.classList.add('hidden');
+            if (this.elements.inspirationImageUploadArea) {
+                this.elements.inspirationImageUploadArea.classList.add('hidden');
             }
         } else {
-            if (this.elements.inspirationImagePreview) {
-                this.elements.inspirationImagePreview.classList.add('hidden');
+            if (this.elements.inspirationImagePreviewContainer) {
+                this.elements.inspirationImagePreviewContainer.classList.add('hidden');
             }
-            if (this.elements.inspirationImageUpload) {
-                this.elements.inspirationImageUpload.classList.remove('hidden');
+            if (this.elements.inspirationImageUploadArea) {
+                this.elements.inspirationImageUploadArea.classList.remove('hidden');
             }
         }
         
-        this.toggleInspirationType(inspiration.type);
         this.openModal(this.elements.inspirationEditorModal);
-    },
-
-    toggleInspirationType(type) {
-        if (this.elements.inspirationTextSection) {
-            this.elements.inspirationTextSection.classList.toggle('hidden', type !== 'text');
-        }
-        if (this.elements.inspirationImageSection) {
-            this.elements.inspirationImageSection.classList.toggle('hidden', type !== 'image');
-        }
     },
 
     handleInspirationImageSelect(file) {
@@ -5441,12 +5450,14 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
         const reader = new FileReader();
         reader.onload = (e) => {
             this.currentInspirationImageData = e.target.result;
+            if (this.elements.inspirationImagePreviewContainer) {
+                this.elements.inspirationImagePreviewContainer.classList.remove('hidden');
+            }
             if (this.elements.inspirationImagePreview) {
-                this.elements.inspirationImagePreview.classList.remove('hidden');
                 this.elements.inspirationImagePreview.src = e.target.result;
             }
-            if (this.elements.inspirationImageUpload) {
-                this.elements.inspirationImageUpload.classList.add('hidden');
+            if (this.elements.inspirationImageUploadArea) {
+                this.elements.inspirationImageUploadArea.classList.add('hidden');
             }
         };
         reader.readAsDataURL(file);
@@ -5454,37 +5465,33 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
 
     clearInspirationImage() {
         this.currentInspirationImageData = null;
+        if (this.elements.inspirationImagePreviewContainer) {
+            this.elements.inspirationImagePreviewContainer.classList.add('hidden');
+        }
         if (this.elements.inspirationImagePreview) {
-            this.elements.inspirationImagePreview.classList.add('hidden');
             this.elements.inspirationImagePreview.src = '';
         }
-        if (this.elements.inspirationImageUpload) {
-            this.elements.inspirationImageUpload.classList.remove('hidden');
+        if (this.elements.inspirationImageUploadArea) {
+            this.elements.inspirationImageUploadArea.classList.remove('hidden');
         }
-        if (this.elements.inspirationImageFile) {
-            this.elements.inspirationImageFile.value = '';
+        if (this.elements.inspirationImageInput) {
+            this.elements.inspirationImageInput.value = '';
         }
     },
 
     saveInspiration() {
         const title = this.elements.inspirationTitle.value.trim();
-        const type = this.elements.inspirationType.value;
         const content = this.elements.inspirationContent.value.trim();
         const tagsStr = this.elements.inspirationTags.value.trim();
-        const description = this.elements.inspirationUsageDescription.value.trim();
+        const description = this.elements.inspirationDescription.value.trim();
         
         if (!title) {
             alert('请输入灵感标题');
             return;
         }
         
-        if (type === 'text' && !content) {
-            alert('请输入灵感内容');
-            return;
-        }
-        
-        if (type === 'image' && !this.currentInspirationImageData) {
-            alert('请上传图片');
+        if (!content && !this.currentInspirationImageData) {
+            alert('请至少输入文字内容或上传图片');
             return;
         }
         
@@ -5492,9 +5499,8 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
         
         const inspirationData = {
             title: title,
-            type: type,
-            content: type === 'text' ? content : '',
-            imageData: type === 'image' ? this.currentInspirationImageData : null,
+            content: content,
+            imageData: this.currentInspirationImageData,
             tags: tags,
             description: description
         };
@@ -5527,13 +5533,8 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
 
     openSelectInspirationsModal() {
         this.selectedInspirationIds = [];
+        this.selectedInspirationsConfig = {};
         
-        if (this.elements.selectedInspirationsDescription) {
-            this.elements.selectedInspirationsDescription.value = '';
-        }
-        if (this.elements.selectedInspirationsUsage) {
-            this.elements.selectedInspirationsUsage.value = 'auto';
-        }
         if (this.elements.selectInspirationSearch) {
             this.elements.selectInspirationSearch.value = '';
         }
@@ -5543,7 +5544,7 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
         
         this.renderInspirationTagFilter();
         this.renderSelectInspirationsList();
-        this.renderSelectedInspirations();
+        this.renderSelectedInspirationsConfig();
         this.openModal(this.elements.selectInspirationsModal);
     },
 
@@ -5560,7 +5561,7 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
         if (searchText) {
             inspirations = inspirations.filter(i => 
                 i.title.toLowerCase().includes(searchText) ||
-                i.content.toLowerCase().includes(searchText) ||
+                (i.content && i.content.toLowerCase().includes(searchText)) ||
                 (i.tags && i.tags.some(t => t.toLowerCase().includes(searchText)))
             );
         }
@@ -5579,21 +5580,37 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
         if (this.elements.selectInspirationsList) {
             this.elements.selectInspirationsList.innerHTML = inspirations.map(inspiration => {
                 const isSelected = this.selectedInspirationIds.includes(inspiration.id);
+                const hasText = inspiration.content && inspiration.content.trim();
+                const hasImage = inspiration.imageData;
+                
+                let typeLabel = '文字';
+                let typeClass = '';
+                
+                if (hasText && hasImage) {
+                    typeLabel = '文字+图片';
+                } else if (hasImage) {
+                    typeLabel = '图片';
+                    typeClass = 'image-type';
+                }
+                
+                let previewText = '';
+                if (hasText) {
+                    previewText = inspiration.content.substring(0, 80) + (inspiration.content.length > 80 ? '...' : '');
+                } else if (hasImage) {
+                    previewText = '📷 图片灵感';
+                }
+                
                 return `
                     <div class="select-inspiration-item ${isSelected ? 'selected' : ''}" data-id="${inspiration.id}">
                         <input type="checkbox" ${isSelected ? 'checked' : ''}>
                         <div class="select-inspiration-content">
                             <div class="select-inspiration-header">
                                 <span class="select-inspiration-title">${this.escapeHtml(inspiration.title)}</span>
-                                <span class="select-inspiration-type ${inspiration.type === 'image' ? 'image-type' : ''}">
-                                    ${inspiration.type === 'image' ? '图片' : '文字'}
+                                <span class="select-inspiration-type ${typeClass}">
+                                    ${typeLabel}
                                 </span>
                             </div>
-                            ${inspiration.type === 'text' ? `
-                                <div class="select-inspiration-preview">${this.escapeHtml(inspiration.content.substring(0, 80))}${inspiration.content.length > 80 ? '...' : ''}</div>
-                            ` : `
-                                <div class="select-inspiration-preview">📷 图片灵感</div>
-                            `}
+                            <div class="select-inspiration-preview">${this.escapeHtml(previewText)}</div>
                         </div>
                     </div>
                 `;
@@ -5617,39 +5634,126 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
         const index = this.selectedInspirationIds.indexOf(inspirationId);
         if (index === -1) {
             this.selectedInspirationIds.push(inspirationId);
+            if (!this.selectedInspirationsConfig[inspirationId]) {
+                this.selectedInspirationsConfig[inspirationId] = {
+                    description: '',
+                    usageType: 'auto'
+                };
+            }
         } else {
             this.selectedInspirationIds.splice(index, 1);
+            delete this.selectedInspirationsConfig[inspirationId];
         }
         
         this.renderSelectInspirationsList();
-        this.renderSelectedInspirations();
+        this.renderSelectedInspirationsConfig();
     },
 
-    renderSelectedInspirations() {
-        if (!this.elements.selectedInspirationsList) return;
+    renderSelectedInspirationsConfig() {
+        if (!this.elements.selectedInspirationsConfig) return;
         
         if (this.selectedInspirationIds.length === 0) {
-            this.elements.selectedInspirationsList.innerHTML = `
-                <div style="text-align: center; color: var(--text-muted);">
-                    尚未选择任何灵感
-                </div>
+            this.elements.selectedInspirationsConfig.innerHTML = `
+                <p style="color: var(--text-muted); font-size: 13px; padding: 20px; text-align: center;">请从上方选择灵感</p>
             `;
             return;
         }
         
         const selectedInspirations = InspirationManager.getByIds(this.selectedInspirationIds);
         
-        this.elements.selectedInspirationsList.innerHTML = selectedInspirations.map(inspiration => `
-            <span class="selected-inspiration-tag" data-id="${inspiration.id}">
-                ${this.escapeHtml(inspiration.title)}
-                <span class="remove" data-id="${inspiration.id}">×</span>
-            </span>
-        `).join('');
+        this.elements.selectedInspirationsConfig.innerHTML = selectedInspirations.map(inspiration => {
+            const config = this.selectedInspirationsConfig[inspiration.id] || { description: '', usageType: 'auto' };
+            
+            const hasText = inspiration.content && inspiration.content.trim();
+            const hasImage = inspiration.imageData;
+            
+            let typeLabel = '文字';
+            let typeClass = '';
+            
+            if (hasText && hasImage) {
+                typeLabel = '文字+图片';
+            } else if (hasImage) {
+                typeLabel = '图片';
+                typeClass = 'image-type';
+            }
+            
+            return `
+                <div class="inspiration-config-item" data-id="${inspiration.id}">
+                    <div class="inspiration-config-header" data-id="${inspiration.id}">
+                        <div class="inspiration-config-title">
+                            ${this.escapeHtml(inspiration.title)}
+                            <span class="inspiration-config-type-badge ${typeClass}">${typeLabel}</span>
+                        </div>
+                        <div style="display: flex; align-items: center;">
+                            <span class="inspiration-config-toggle">▼</span>
+                            <span class="inspiration-config-remove" data-id="${inspiration.id}" title="移除">×</span>
+                        </div>
+                    </div>
+                    <div class="inspiration-config-body" data-id="${inspiration.id}">
+                        <div class="inspiration-config-section">
+                            <label>使用说明（可选）</label>
+                            <textarea 
+                                data-inspiration-id="${inspiration.id}" 
+                                data-config-field="description"
+                                placeholder="描述你希望AI如何使用这个灵感，例如：'将这个句子作为主角的口头禅' 或 '请根据这张图片描述场景'。"
+                            >${this.escapeHtml(config.description)}</textarea>
+                        </div>
+                        <div class="inspiration-config-section">
+                            <label>使用方式</label>
+                            <select data-inspiration-id="${inspiration.id}" data-config-field="usageType">
+                                <option value="auto" ${config.usageType === 'auto' ? 'selected' : ''}>让AI自动处理（推荐）</option>
+                                <option value="integrate" ${config.usageType === 'integrate' ? 'selected' : ''}>将灵感内容融入文本</option>
+                                <option value="reference" ${config.usageType === 'reference' ? 'selected' : ''}>仅作为参考</option>
+                                <option value="quote" ${config.usageType === 'quote' ? 'selected' : ''}>直接引用灵感内容</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
         
-        this.elements.selectedInspirationsList.querySelectorAll('.selected-inspiration-tag .remove').forEach(removeBtn => {
+        this.elements.selectedInspirationsConfig.querySelectorAll('.inspiration-config-header').forEach(header => {
+            header.addEventListener('click', (e) => {
+                if (e.target.classList.contains('inspiration-config-remove')) {
+                    return;
+                }
+                const id = header.dataset.id;
+                const body = this.elements.selectedInspirationsConfig.querySelector(`.inspiration-config-body[data-id="${id}"]`);
+                const toggle = header.querySelector('.inspiration-config-toggle');
+                
+                if (body) {
+                    body.classList.toggle('expanded');
+                }
+                if (toggle) {
+                    toggle.classList.toggle('expanded');
+                }
+            });
+        });
+        
+        this.elements.selectedInspirationsConfig.querySelectorAll('.inspiration-config-remove').forEach(removeBtn => {
             removeBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 this.toggleInspirationSelection(removeBtn.dataset.id);
+            });
+        });
+        
+        this.elements.selectedInspirationsConfig.querySelectorAll('textarea[data-config-field]').forEach(textarea => {
+            textarea.addEventListener('input', (e) => {
+                const inspirationId = e.target.dataset.inspirationId;
+                const field = e.target.dataset.configField;
+                if (this.selectedInspirationsConfig[inspirationId]) {
+                    this.selectedInspirationsConfig[inspirationId][field] = e.target.value;
+                }
+            });
+        });
+        
+        this.elements.selectedInspirationsConfig.querySelectorAll('select[data-config-field]').forEach(select => {
+            select.addEventListener('change', (e) => {
+                const inspirationId = e.target.dataset.inspirationId;
+                const field = e.target.dataset.configField;
+                if (this.selectedInspirationsConfig[inspirationId]) {
+                    this.selectedInspirationsConfig[inspirationId][field] = e.target.value;
+                }
             });
         });
     },
@@ -5660,15 +5764,21 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
             return;
         }
         
-        const description = this.elements.selectedInspirationsDescription ? this.elements.selectedInspirationsDescription.value.trim() : '';
-        const usageType = this.elements.selectedInspirationsUsage ? this.elements.selectedInspirationsUsage.value : 'auto';
-        
         const selectedInspirations = InspirationManager.getByIds(this.selectedInspirationIds);
         
+        const inspirationsWithConfig = selectedInspirations.map(inspiration => {
+            const config = this.selectedInspirationsConfig[inspiration.id] || { description: '', usageType: 'auto' };
+            return {
+                ...inspiration,
+                config: {
+                    description: config.description,
+                    usageType: config.usageType
+                }
+            };
+        });
+        
         const inspirationContext = {
-            inspirations: selectedInspirations,
-            description: description,
-            usageType: usageType
+            inspirations: inspirationsWithConfig
         };
         
         this.closeModal(this.elements.selectInspirationsModal);
@@ -5788,35 +5898,39 @@ ${examples.map((e, i) => `示例${i + 1}：\n${e}`).join('\n\n')}
         inspirationContext.inspirations.forEach((inspiration, index) => {
             prompt += `灵感 ${index + 1}：${inspiration.title}\n`;
             
-            if (inspiration.type === 'text') {
-                prompt += `内容：\n${inspiration.content}\n`;
-            } else if (inspiration.type === 'image') {
-                prompt += `类型：图片灵感（请根据图片描述进行创作）\n`;
+            const hasText = inspiration.content && inspiration.content.trim();
+            const hasImage = inspiration.imageData;
+            
+            if (hasText) {
+                prompt += `文字内容：\n${inspiration.content}\n`;
+            }
+            
+            if (hasImage) {
+                prompt += `类型：包含图片灵感\n`;
                 if (inspiration.description) {
-                    prompt += `图片描述：${inspiration.description}\n`;
+                    prompt += `灵感描述：${inspiration.description}\n`;
                 }
             }
             
-            if (inspiration.description) {
-                prompt += `使用说明：${inspiration.description}\n`;
+            if (inspiration.config) {
+                if (inspiration.config.description && inspiration.config.description.trim()) {
+                    prompt += `用户指定使用说明：${inspiration.config.description}\n`;
+                }
+                
+                const usageType = inspiration.config.usageType || 'auto';
+                if (usageType === 'integrate') {
+                    prompt += '使用方式：请将此灵感自然融入到你的创作中，让它成为作品的一部分。\n';
+                } else if (usageType === 'reference') {
+                    prompt += '使用方式：请以此灵感为参考进行创作，可以进行适当的改编和扩展。\n';
+                } else if (usageType === 'quote') {
+                    prompt += '使用方式：请在合适的位置直接引用此灵感内容。\n';
+                } else {
+                    prompt += '使用方式：请根据此灵感内容自行判断最佳的使用方式，灵活运用到创作中。\n';
+                }
             }
             
             prompt += '\n';
         });
-        
-        if (inspirationContext.description) {
-            prompt += `【用户补充说明】\n${inspirationContext.description}\n\n`;
-        }
-        
-        if (inspirationContext.usageType === 'integrate') {
-            prompt += '使用方式：请将这些灵感自然融入到你的创作中，让它们成为作品的一部分。\n';
-        } else if (inspirationContext.usageType === 'reference') {
-            prompt += '使用方式：请以这些灵感为参考进行创作，可以进行适当的改编和扩展。\n';
-        } else if (inspirationContext.usageType === 'quote') {
-            prompt += '使用方式：请在合适的位置直接引用这些灵感内容。\n';
-        } else {
-            prompt += '使用方式：请根据灵感内容自行判断最佳的使用方式，灵活运用到创作中。\n';
-        }
         
         return prompt;
     }
