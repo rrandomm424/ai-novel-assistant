@@ -874,20 +874,13 @@
                 </div>
                 
                 <div class="form-group">
-                    <label for="inspiration-type">灵感类型</label>
-                    <select id="inspiration-type">
-                        <option value="text">文字灵感</option>
-                        <option value="image">图片灵感</option>
-                    </select>
+                    <label for="inspiration-content">灵感内容（文字）</label>
+                    <textarea id="inspiration-content" placeholder="输入灵感内容，比如好的句子、设定、情节构思等...（可选）" style="min-height: 120px;"></textarea>
+                    <p class="form-hint">可以只填文字，或只传图片，或两者都有</p>
                 </div>
                 
-                <div class="form-group" id="inspiration-text-section">
-                    <label for="inspiration-content">灵感内容</label>
-                    <textarea id="inspiration-content" placeholder="输入灵感内容，比如好的句子、设定、情节构思等..." style="min-height: 150px;"></textarea>
-                </div>
-                
-                <div class="form-group hidden" id="inspiration-image-section">
-                    <label>上传灵感图片</label>
+                <div class="form-group">
+                    <label>灵感图片（可选）</label>
                     <div class="upload-area" id="inspiration-image-upload-area">
                         <div class="upload-placeholder">
                             <p>📁 拖拽图片到此处</p>
@@ -950,26 +943,10 @@
                 </div>
                 
                 <div class="form-group">
-                    <label>已选择的灵感：</label>
-                    <div id="selected-inspirations-list" class="selected-inspirations-list">
+                    <label>已选择的灵感（点击展开设置）：</label>
+                    <div id="selected-inspirations-config" class="selected-inspirations-config">
                         <p style="color: var(--text-muted); font-size: 13px;">请从上方选择灵感</p>
                     </div>
-                </div>
-                
-                <div class="form-group">
-                    <label for="inspiration-usage-instructions">使用说明（可选）</label>
-                    <textarea id="inspiration-usage-instructions" placeholder="描述你希望AI如何使用这些灵感，例如：'将这些灵感融入到第5章的打斗场景中' 或 '请根据这些灵感设计一个反转情节'。如果不填写，AI将自动判断如何使用这些灵感。" style="min-height: 80px;"></textarea>
-                    <p class="form-hint">留空则让AI自动判断如何使用这些灵感</p>
-                </div>
-                
-                <div class="form-group">
-                    <label for="inspiration-usage-mode">使用方式：</label>
-                    <select id="inspiration-usage-mode">
-                        <option value="auto">让AI自动处理（推荐）</option>
-                        <option value="integrate">将灵感内容融入文本</option>
-                        <option value="reference">仅作为参考</option>
-                        <option value="quote">直接引用灵感内容</option>
-                    </select>
                 </div>
             </div>
             <div class="modal-footer">
